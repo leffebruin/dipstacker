@@ -79,9 +79,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <section class="band" style="padding-top:0">
   <div class="chartbox">
     <h2 style="font-size:22px" id="charttitle">Grafiek</h2>
-    <p class="mute" style="margin:4px 0 8px;font-size:14px">Weekcloses van 2 jaar, met je ladder-sporten, 200W SMA en de verkoopdoelen. Tik een coin-kaart om te wisselen.</p>
+    <p class="mute" style="margin:4px 0 8px;font-size:14px">Weekcandles van 2 jaar, met je ladder-sporten, 200W SMA en de verkoopdoelen. Tik een coin-kaart om te wisselen.</p>
     <div class="fig"><svg id="chart" role="img" aria-label="Koersgrafiek met ladder"></svg></div>
-    <div class="legend"><span><i style="background:var(--ink)"></i>koers</span><span><i style="background:var(--buy)"></i>koop-sporten</span><span><i style="background:var(--brick)"></i>200W SMA</span><span><i style="background:var(--gold)"></i>TP2 (+50%)</span></div>
+    <div class="legend"><span><i style="background:#1f9d5c"></i><i style="background:#d23c2a;margin-left:-4px"></i>weekcandles</span><span><i style="background:var(--buy)"></i>koop-sporten</span><span><i style="background:var(--brick)"></i>200W SMA</span><span><i style="background:var(--gold)"></i>TP2 (+50%)</span></div>
   </div>
 </section>
 
@@ -163,7 +163,8 @@ const store={get(k,d){try{const v=localStorage.getItem("ds_"+k);return v==null?d
 
 let cfg=DEFAULT, botState=null, data={}, sel=store.get("sel","SOL"), fng=[null,null];
 
-async function klines(sym,iv,lim){let err;for(const h of HOSTS){try{const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);if(!r.ok)throw new Error(r.status);return (await r.json()).map(k=>[+k[0],+k[4]])}catch(e){err=e}}throw err}
+async function ohlc(sym,iv,lim){let err;for(const h of HOSTS){try{const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);if(!r.ok)throw new Error(r.status);return (await r.json()).map(k=>[+k[0],+k[1],+k[2],+k[3],+k[4]])}catch(e){err=e}}throw err}
+async function klines(sym,iv,lim){return (await ohlc(sym,iv,lim)).map(k=>[k[0],k[4]])}
 async function getFng(){try{const r=await fetch("https://api.alternative.me/fng/?limit=1");const d=(await r.json()).data[0];return [+d.value,d.value_classification]}catch(e){return [null,null]}}
 async function getMvrv(a){if(!a)return null;try{const r=await fetch(`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=${a}&metrics=CapMVRVCur&page_size=1&paging_from=end`);const j=await r.json();return +j.data.at(-1).CapMVRVCur}catch(e){return null}}
 
@@ -172,8 +173,8 @@ async function loadCfg(){
   try{const r=await fetch("state.json",{cache:"no-store"});if(r.ok)botState=await r.json()}catch(e){}
 }
 async function analyze(c){
-  const [d,h4,w]=await Promise.all([klines(c.symbol,"1d",400),klines(c.symbol,"4h",200),klines(c.symbol,"1w",260)]);
-  const dc=d.map(x=>x[1]),hc=h4.map(x=>x[1]),wc=w.map(x=>x[1]),done=wc.slice(0,-1),price=dc.at(-1);
+  const [d,h4,w]=await Promise.all([klines(c.symbol,"1d",400),klines(c.symbol,"4h",200),ohlc(c.symbol,"1w",260)]);
+  const dc=d.map(x=>x[1]),hc=h4.map(x=>x[1]),wc=w.map(x=>x[4]),done=wc.slice(0,-1),price=dc.at(-1);
   return {price,top365:Math.max(...dc.slice(-365)),chg24:hc.length>=7?price/hc.at(-7)-1:null,rsi:rsi(dc),rsi4:rsi(hc),
     sma200w:sma(wc,200),weekClose:done.at(-1),sma30w:sma(done,30),mvrv:await getMvrv(c.mvrv_asset),weekly:w.slice(0,-1).slice(-104).concat([w.at(-1)]),
     wsma:wc.map((_,i)=>i>=199?sma(wc.slice(0,i+1),200):null).slice(-105)};
@@ -230,8 +231,8 @@ function drawChart(){
   const c=cfg.coins.find(x=>x.name===sel)||cfg.coins[0],m=data[c?.name];$("charttitle").textContent=c?`${c.name}: ladder op de grafiek`:"Grafiek";
   if(!m){chart.innerHTML="";return}
   const v=view(c,m),W=chart.clientWidth,H=chart.clientHeight,pl=W<520?8:64,pr=W<520?8:16,pt=12,pb=24;
-  const ys=m.weekly.map(x=>x[1]),lv=v.lad.map(t=>v.anchor*(1+t.dd)),tp2=v.avg?v.avg*(1+cfg.exit.tp2_gain):null;
-  const all=ys.concat(lv,[m.sma200w||ys[0]],tp2?[tp2]:[]),lo=Math.min(...all)*.92,hi=Math.max(...all)*1.04;
+  const ys=m.weekly.map(x=>x[4]),hs=m.weekly.map(x=>x[2]),ls=m.weekly.map(x=>x[3]),lv=v.lad.map(t=>v.anchor*(1+t.dd)),tp2=v.avg?v.avg*(1+cfg.exit.tp2_gain):null;
+  const all=hs.concat(ls,lv,[m.sma200w||ys[0]],tp2?[tp2]:[]),lo=Math.min(...all)*.92,hi=Math.max(...all)*1.04;
   const X=i=>pl+(W-pl-pr)*i/(ys.length-1),Y=p=>pt+(H-pt-pb)*(Math.log(hi)-Math.log(p))/(Math.log(hi)-Math.log(lo));
   const path=ys.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join("");
   const ws=m.wsma.slice(-ys.length).map((p,i)=>p?`${X(i).toFixed(1)},${Y(p).toFixed(1)}`:null).filter(Boolean);
@@ -239,7 +240,9 @@ function drawChart(){
   lv.forEach((p,i)=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--buy)" stroke-width="${v.hit[i]?2:1}" stroke-dasharray="${v.hit[i]?"":"3 4"}"/>`;
     if(W>=520)s+=`<text x="${pl-6}" y="${Y(p)+4}" text-anchor="end" font-size="12" fill="var(--buy)">${fp(p)}</text>`});
   if(tp2){s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(tp2)}" y2="${Y(tp2)}" stroke="var(--gold)" stroke-width="2"/>`;if(W>=520)s+=`<text x="${pl-6}" y="${Y(tp2)+4}" text-anchor="end" font-size="12" fill="var(--gold)">${fp(tp2)}</text>`}
-  s+=`<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>`;
+  const bw=Math.max(1.5,(W-pl-pr)/ys.length*.62);
+  m.weekly.forEach((k,i)=>{const up=k[4]>=k[1],col=up?"#1f9d5c":"#d23c2a",x=X(i),y1=Y(Math.max(k[1],k[4])),y2=Y(Math.min(k[1],k[4]));
+    s+=`<line x1="${x}" x2="${x}" y1="${Y(k[2])}" y2="${Y(k[3])}" stroke="${col}" stroke-width="1"/><rect x="${x-bw/2}" y="${y1}" width="${bw}" height="${Math.max(1,y2-y1)}" fill="${col}"/>`});
   const lx=X(ys.length-1),ly=Y(ys.at(-1));s+=`<circle cx="${lx}" cy="${ly}" r="5" fill="var(--brick)"/>`;
   const d0=new Date(m.weekly[0][0]),d1=new Date(m.weekly.at(-1)[0]),f=d=>d.toLocaleDateString("nl-NL",{month:"short",year:"2-digit"});
   s+=`<text x="${pl}" y="${H-6}" font-size="12" fill="var(--mute)">${f(d0)}</text><text x="${W-pr}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mute)">${f(d1)}</text>`;

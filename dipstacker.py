@@ -48,6 +48,11 @@ BINANCE_HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"]
 # ============================================================================ data
 def get_klines(symbol, interval, limit):
     """Lijst van (open_time_ms, close). De laatste candle is de lopende = actuele prijs."""
+    return [(t, c) for t, o, h, l, c in get_ohlc(symbol, interval, limit)]
+
+
+def get_ohlc(symbol, interval, limit):
+    """Lijst van (open_time_ms, open, high, low, close)."""
     last_err = None
     for host in BINANCE_HOSTS:
         try:
@@ -55,7 +60,7 @@ def get_klines(symbol, interval, limit):
                              params={"symbol": symbol, "interval": interval, "limit": limit},
                              headers=UA, timeout=15)
             r.raise_for_status()
-            return [(int(k[0]), float(k[4])) for k in r.json()]
+            return [(int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4])) for k in r.json()]
         except Exception as e:
             last_err = e
     raise RuntimeError(f"klines {symbol} {interval} mislukt: {last_err}")
@@ -108,8 +113,8 @@ def analyze(coin):
     sym = coin["symbol"]
     d = [c for _, c in get_klines(sym, "1d", 400)]
     h4 = [c for _, c in get_klines(sym, "4h", 200)]
-    wk = get_klines(sym, "1w", 260)
-    w = [c for _, c in wk]
+    wk = get_ohlc(sym, "1w", 260)
+    w = [k[4] for k in wk]
     price = d[-1]
     done_w = w[:-1]  # alleen afgesloten weken (zelfde als in de backtest)
     return {
@@ -238,13 +243,19 @@ def make_chart(name, m, anchor, ladder, filled, avg=None, tp2=None, sell=None):
     except Exception:
         return None
     try:
-        dates = [datetime.fromtimestamp(t / 1000, timezone.utc) for t, _ in m["weekly"]]
-        closes = [c for _, c in m["weekly"]]
-        closes[-1] = m["price"]
+        from matplotlib.patches import Rectangle
+        from datetime import timedelta
+        dates = [datetime.fromtimestamp(k[0] / 1000, timezone.utc) for k in m["weekly"]]
         fig, ax = plt.subplots(figsize=(9, 4.6), dpi=110)
         fig.patch.set_facecolor("#e7e4df")
         ax.set_facecolor("#ffffff")
-        ax.plot(dates, closes, color="#14110f", lw=2, label="koers (week)")
+        wdt = timedelta(days=4.6)
+        for d, (_, o, h, l, c) in zip(dates, m["weekly"]):
+            col = "#1f9d5c" if c >= o else "#d23c2a"
+            ax.vlines(d, l, h, color=col, lw=0.9)
+            ax.add_patch(Rectangle((mdates.date2num(d - wdt / 2), min(o, c)), mdates.date2num(d + wdt / 2) - mdates.date2num(d - wdt / 2),
+                                   max(abs(c - o), c * 0.002), facecolor=col, edgecolor=col, lw=0.6))
+        ax.plot([], [], color="#1f9d5c", lw=6, label="weekcandles")
         ws = [(d, v) for d, v in zip(dates, m["wsma200"][-len(dates):]) if v]
         if ws:
             ax.plot([d for d, _ in ws], [v for _, v in ws], color="#c8371e", lw=1.6, ls="--", label="200W SMA")
@@ -261,6 +272,7 @@ def make_chart(name, m, anchor, ladder, filled, avg=None, tp2=None, sell=None):
         ax.scatter([dates[-1]], [m["price"]], s=70, color="#c8371e" if not sell else "#c99500", zorder=5)
         ax.annotate(f"nu {fp(m['price'])}", (dates[-1], m["price"]), textcoords="offset points", xytext=(-8, 10),
                     ha="right", fontsize=9, fontweight="bold")
+        ax.autoscale_view()
         ax.set_yscale("log")
         fmt = plt.FuncFormatter(lambda v, _: fp(v))
         ax.yaxis.set_major_formatter(fmt)
@@ -336,6 +348,7 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
         new = [i for i, t in enumerate(ladder) if dd <= t["dd"] and i not in cyc["filled"]]
         if new:
             eur = sum(budget * ladder[i]["pct"] / 100 for i in new)
+            cyc["last_alert"] = now_iso
             for i in new:
                 amt = budget * ladder[i]["pct"] / 100
                 cyc["coins"] += amt / price
@@ -434,6 +447,36 @@ def summary_line(coin, cfg, cs, m):
     return s
 
 
+SIGNALS_FILE = ROOT / "signals.json"
+
+
+def write_signals(cfg, state, results, fng, now_iso):
+    """Publiek overzicht voor andere bots (o.a. Koersalarm/crypto.py) en het dashboard."""
+    out = {"updated": now_iso, "fear_greed": fng[0], "coins": {}}
+    for name, (coin, cs, m) in results.items():
+        ladder = ladder_for(coin, cfg)
+        cyc = cs.get("cycle")
+        anchor = cyc["anchor"] if cyc else (coin.get("anchor_price") or m["top365"])
+        filled = cyc["filled"] if cyc else []
+        nxt = [t for i, t in enumerate(ladder) if i not in filled]
+        avg = cyc["cost"] / cyc["coins"] if cyc and cyc["coins"] else None
+        out["coins"][name] = {
+            "price_usd": round(m["price"], 6),
+            "drawdown_pct": round((m["price"] / anchor - 1) * 100, 1),
+            "ladder_active": bool(cyc),
+            "tranches_filled": len(filled),
+            "tranches_total": len(ladder),
+            "avg_usd": round(avg, 6) if avg else None,
+            "next_buy_usd": round(anchor * (1 + nxt[0]["dd"]), 6) if nxt else None,
+            "tp1_done": bool(cyc and cyc.get("tp1")),
+            "tp2_usd": round(avg * (1 + cfg["exit"]["tp2_gain"]), 6) if avg else None,
+            "last_alert": cyc.get("last_alert") if cyc else None,
+            "last_crash_alert": cs.get("last_crash"),
+            "strong_zone": strong_zone(m),
+        }
+    SIGNALS_FILE.write_text(json.dumps(out, indent=2, sort_keys=True))
+
+
 def run_once(cfg, state, dry=False, force_summary=False):
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
@@ -452,6 +495,8 @@ def run_once(cfg, state, dry=False, force_summary=False):
         process_coin(coin, cfg, cs, m, fng, dry, now_iso)
         print(f"{name:5} {fp(m['price']):>10}  vs top {(m['price'] / m['top365'] - 1) * 100:+5.0f}%  "
               f"RSI-D {fn(m['rsi_d']):>3}  cyclus={'ja' if cs.get('cycle') else 'nee'}")
+
+    write_signals(cfg, state, results, fng, now_iso)
 
     sh = cfg.get("daily_summary_hour_utc")
     today = now.date().isoformat()
