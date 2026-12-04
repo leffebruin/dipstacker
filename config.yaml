@@ -33,33 +33,27 @@ coins:
   - name: SOL
     symbol: SOLUSDT
     ladder_type: alt
-    weight: 35
+    weight: 45
     crash_pct_24h: 12
-    price_alerts_below: [60, 50]
+    price_alerts_below: [50]
   - name: BTC
     symbol: BTCUSDT
     ladder_type: btc
-    weight: 25
+    weight: 30
     mvrv_asset: btc
     crash_pct_24h: 8
   - name: ETH
     symbol: ETHUSDT
     ladder_type: alt
-    weight: 20
+    weight: 25
     mvrv_asset: eth
-  - name: LINK
-    symbol: LINKUSDT
-    ladder_type: alt
-    weight: 10
-  - name: XRP
-    symbol: XRPUSDT
-    ladder_type: alt
-    weight: 10
+
+# Helium: vul hier je Solana-walletadres in (het publieke adres, geen sleutel/seed!).
+# Het dagoverzicht toont dan je hotspot(s), of ze actief zijn en je HNT-saldo.
+helium_wallet: ""
 
 # Korte backtest-uitleg die in de koop-alerts komt (weekdata, zie backtest.py)
 backtest_notes:
-  SOL: "3/3 cycli met winst (mediaan +56%), maar in 2022 eerst -83% tussentijds en 100 weken wachten."
-  BTC: "4/4 cycli met winst (mediaan +52%), ergste tussenstand -44%."
-  ETH: "5/5 cycli met winst (mediaan +50%), ergste tussenstand -67%."
-  LINK: "12/12 cycli met winst (mediaan +58%), ergste tussenstand -48%."
-  XRP: "4/4 cycli met winst (mediaan +60%), ergste tussenstand -78% (2018-2021)."
+  SOL: "3/3 cycli winst (mediaan +56%), in 2022 eerst -83% en 100 weken wachten"
+  BTC: "4/4 cycli winst (mediaan +52%), ergste tussenstand -44%"
+  ETH: "5/5 cycli winst (mediaan +50%), ergste tussenstand -67%"

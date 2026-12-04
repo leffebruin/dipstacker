@@ -1,10 +1,10 @@
 # DipStacker
 
-Swing dip-ladder alerts voor crypto (SOL, BTC, ETH, LINK, XRP) naar **ntfy** en **Discord**.
-Draait gratis op GitHub Actions, elke 30 min.
+Swing dip-ladder alerts voor crypto (SOL, BTC, ETH) naar **ntfy** en **Discord**.
+Draait gratis op GitHub Actions, elke 15 min.
 
 ## Strategie (gebacktest)
-| | BTC | Alts (SOL, ETH, LINK, XRP) |
+| | BTC | Alts (SOL, ETH) |
 |---|---|---|
 | Tranche 1 (15%) | -35% vanaf 52w-top | -50% |
 | Tranche 2 (20%) | -45% | -60% |

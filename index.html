@@ -49,7 +49,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px;cursor:pointer;transition:border-color .2s}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .card.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ch h2{font-size:24px;font-weight:800}
@@ -67,22 +67,19 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 </style>
 <section class="band" style="padding-top:0">
   <div class="grid" id="cards"></div>
-  <p class="mute" style="font-size:13px;margin:10px 0 0" id="posnote"></p>
+  <div class="legend"><span><i style="background:#1f9d5c"></i>weekcandles (1 jaar)</span><span><i style="background:var(--buy)"></i>koop-sporten (dik = gekocht)</span><span><i style="background:#4a6fa5"></i>gem. prijs</span><span><i style="background:var(--gold)"></i>TP2</span></div>
+  <p class="mute" style="font-size:13px;margin:6px 0 0" id="posnote"></p>
 </section>
 
 <style>
-.chartbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
-.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:10px}
+.mini{position:relative;height:190px;margin:2px -4px}.mini>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:12px 0 0}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.hel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:8px}
+.hel h2{font-size:22px}
 </style>
 <section class="band" style="padding-top:0">
-  <div class="chartbox">
-    <h2 style="font-size:22px" id="charttitle">Grafiek</h2>
-    <p class="mute" style="margin:4px 0 8px;font-size:14px">Weekcandles van 2 jaar, met je ladder-sporten, 200W SMA en de verkoopdoelen. Tik een coin-kaart om te wisselen.</p>
-    <div class="fig"><svg id="chart" role="img" aria-label="Koersgrafiek met ladder"></svg></div>
-    <div class="legend"><span><i style="background:#1f9d5c"></i><i style="background:#d23c2a;margin-left:-4px"></i>weekcandles</span><span><i style="background:var(--buy)"></i>koop-sporten</span><span><i style="background:var(--brick)"></i>200W SMA</span><span><i style="background:var(--gold)"></i>TP2 (+50%)</span></div>
-  </div>
+  <div class="hel" id="helium"></div>
 </section>
 
 <style>
@@ -132,6 +129,7 @@ details.set summary{font-weight:700;cursor:pointer;min-height:28px}
       <p class="mute" style="margin:0;font-size:14px">De 24/7 alerts komen van GitHub Actions. Deze instellingen blijven alleen in deze browser en zijn handig als je het dashboard open hebt staan of de koppeling wilt testen.</p>
       <label>ntfy topic<input type="text" id="ntfy" autocomplete="off" placeholder="dipstacker-levy-…"></label>
       <label>Discord webhook-URL<input type="text" id="hook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>
+      <label>Helium Solana-walletadres (publiek adres, nooit je seed)<input type="text" id="helw" autocomplete="off" placeholder="bijv. 7xKX…"></label>
       <label class="chk"><input type="checkbox" id="tabalerts"> Stuur ook alerts vanuit deze tab (alleen als GitHub Actions niet draait, anders dubbel)</label>
       <label class="chk"><input type="checkbox" id="browsernotif"> Browsermelding als er een sport geraakt wordt</label>
       <div class="row"><button id="save">Opslaan</button><button class="ghost" id="test">Stuur testmelding</button><span class="mute" id="setmsg" style="font-size:14px"></span></div>
@@ -147,10 +145,9 @@ const DEFAULT = {total_budget:5000,currency:"€",
   ladders:{btc:[{dd:-.35,pct:15},{dd:-.45,pct:20},{dd:-.55,pct:25},{dd:-.65,pct:40}],
            alt:[{dd:-.5,pct:15},{dd:-.6,pct:20},{dd:-.7,pct:25},{dd:-.8,pct:40}]},
   exit:{tp1_min_gain:.2,tp1_sell_pct:50,tp2_gain:.5},
-  coins:[{name:"SOL",symbol:"SOLUSDT",ladder_type:"alt",weight:35},{name:"BTC",symbol:"BTCUSDT",ladder_type:"btc",weight:25,mvrv_asset:"btc"},
-         {name:"ETH",symbol:"ETHUSDT",ladder_type:"alt",weight:20,mvrv_asset:"eth"},{name:"LINK",symbol:"LINKUSDT",ladder_type:"alt",weight:10},
-         {name:"XRP",symbol:"XRPUSDT",ladder_type:"alt",weight:10}]};
-const BT=[["SOL",3,"3/3","+56%","−83%"],["BTC",4,"4/4","+52%","−44%"],["ETH",5,"5/5","+50%","−67%"],["LINK",12,"12/12","+58%","−48%"],["XRP",4,"4/4","+60%","−78%"]];
+  coins:[{name:"SOL",symbol:"SOLUSDT",ladder_type:"alt",weight:45},{name:"BTC",symbol:"BTCUSDT",ladder_type:"btc",weight:30,mvrv_asset:"btc"},
+         {name:"ETH",symbol:"ETHUSDT",ladder_type:"alt",weight:25,mvrv_asset:"eth"}],helium_wallet:""};
+const BT=[["SOL",3,"3/3","+56%","−83%"],["BTC",4,"4/4","+52%","−44%"],["ETH",5,"5/5","+50%","−67%"]];
 const HOSTS=["https://data-api.binance.vision","https://api.binance.com"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -168,6 +165,26 @@ async function klines(sym,iv,lim){return (await ohlc(sym,iv,lim)).map(k=>[k[0],k
 async function getFng(){try{const r=await fetch("https://api.alternative.me/fng/?limit=1");const d=(await r.json()).data[0];return [+d.value,d.value_classification]}catch(e){return [null,null]}}
 async function getMvrv(a){if(!a)return null;try{const r=await fetch(`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=${a}&metrics=CapMVRVCur&page_size=1&paging_from=end`);const j=await r.json();return +j.data.at(-1).CapMVRVCur}catch(e){return null}}
 
+const MINTS={hntyVP6YFm1Hg25TN9WGLqM12b8TQmcknKrdu1oxWux:["HNT",8],iotEVVZLEywoTn1QdwNPddxPWszn3zFhEot3MfL9fns:["IOT",6],mb1eu7TzEc71KxDpsmsKoucSSuuoGLv1drys1oP2jh6:["MOBILE",6]};
+let hel=null;
+async function getHelium(){
+  const w=cfg.helium_wallet||store.get("helwallet","");if(!w){hel={none:true};return}
+  try{const j=await (await fetch(`https://entities.nft.helium.io/v2/wallet/${encodeURIComponent(w)}`)).json();
+    const bal={};for(const b of j.balances||[]){const m=MINTS[b.mint];if(m){const r=String(b.balance);bal[m[0]]=r.includes(".")?+r:+r/10**m[1]}}
+    let eur=null;try{eur=(await (await fetch("https://api.coingecko.com/api/v3/simple/price?ids=helium&vs_currencies=eur")).json()).helium.eur}catch(e){}
+    hel={wallet:w,spots:(j.hotspots||[]).map(h=>({name:h.name,active:h.hotspot_infos?.iot?.is_active,city:h.hotspot_infos?.iot?.city})),bal,eur}}
+  catch(e){hel={err:true,wallet:w}}
+}
+function renderHelium(){
+  const el=$("helium");if(!el)return;
+  if(!hel||hel.none){el.innerHTML=`<h2>📡 Helium</h2><p class="mute" style="margin:0">Vul in de instellingen hieronder je Solana-walletadres in (publiek adres, geen seed). Dan zie je hier je hotspot(s), of ze actief zijn en je HNT-saldo.</p>`;return}
+  if(hel.err){el.innerHTML=`<h2>📡 Helium</h2><p class="mute" style="margin:0">Helium-data ophalen lukte niet voor dit adres.</p>`;return}
+  const act=hel.spots.filter(x=>x.active).length,h=hel.bal.HNT;
+  el.innerHTML=`<h2>📡 Helium</h2><div class="stats" style="margin:0"><div class="stat"><b class="num">${hel.spots.length}</b><span>hotspot(s)</span></div><div class="stat"><b class="num">${act}</b><span>actief (beloning &lt; 30 dagen)</span></div>`+
+    (h!=null?`<div class="stat"><b class="num">${h.toLocaleString("nl-NL",{maximumFractionDigits:2})} HNT</b><span>${hel.eur?"≈ €"+(h*hel.eur).toLocaleString("nl-NL",{maximumFractionDigits:2}):"saldo"}</span></div>`:"")+`</div>`+
+    hel.spots.slice(0,5).map(x=>`<div>${x.active?"🟢":"⚪"} ${esc(x.name)}${x.city?` <span class="mute">(${esc(x.city)})</span>`:""}</div>`).join("")+
+    `<p class="mute" style="margin:0;font-size:13px">Sinds juli 2026 (HIP-149) betaalt Helium vooral voor echt doorgegeven data, niet meer voor alleen aanstaan. Een hotspot zonder verkeer verdient dus weinig.</p>`;
+}
 async function loadCfg(){
   try{const r=await fetch("config.yaml",{cache:"no-store"});if(r.ok&&window.jsyaml)cfg=jsyaml.load(await r.text())}catch(e){}
   try{const r=await fetch("state.json",{cache:"no-store"});if(r.ok)botState=await r.json()}catch(e){}
@@ -200,10 +217,10 @@ function card(c){
   const v=view(c,m);
   const rungs=v.lad.map((t,i)=>{const lvl=v.anchor*(1+t.dd);const prog=Math.max(0,Math.min(1,(1-m.price/v.anchor)/(-t.dd)));
     return `<div class="rung ${v.hit[i]?"done":""}"><span class="lv num">${(t.dd*100).toFixed(0)}%</span><div class="bar"><i style="width:${(prog*100).toFixed(0)}%"></i></div><span class="num">${fp(lvl)} · ${t.pct}%</span></div>`}).join("");
-  return `<article class="card ${sel===c.name?"sel":""}" data-c="${esc(c.name)}" tabindex="0">
+  return `<article class="card">
     <div class="ch"><h2>${esc(c.name)}</h2><span class="price num">${fp(m.price)}</span></div>
     <div class="row"><span class="tag ${v.tag[0]}">${v.tag[1]}</span>${v.strong.length?`<span class="tag fire">🔥 ${esc(v.strong.join(", "))}</span>`:""}<span class="tag num">${pct(v.dd)} v. top ${fp(v.anchor)}</span></div>
-    <div class="ladder">${rungs}</div>
+    <div class="mini"><svg data-chart="${esc(c.name)}" role="img" aria-label="${esc(c.name)} grafiek"></svg></div>
     <div class="meta"><div><span>24u</span> <b class="num">${m.chg24==null?"?":pct(m.chg24)}</b></div><div><span>RSI D / 4h</span> <b class="num">${m.rsi?.toFixed(0)} / ${m.rsi4?.toFixed(0)}</b></div>
       <div><span>200W SMA</span> <b class="num">${fp(m.sma200w)}</b></div><div><span>${m.mvrv!=null?"MVRV":"52w-top"}</span> <b class="num">${m.mvrv!=null?m.mvrv.toFixed(2):fp(v.anchor)}</b></div>
       ${v.avg?`<div><span>Gem. / resultaat</span> <b class="num">${fp(v.avg)} ${pct(v.gain)}</b></div><div><span>TP2</span> <b class="num">${fp(v.avg*(1+cfg.exit.tp2_gain))}</b></div>`:""}</div>
@@ -223,42 +240,38 @@ function render(){
     [cfg.currency+Number(cfg.total_budget).toLocaleString("nl-NL"),"dip-budget"],[botState?"actief":"niet gevonden","GitHub Actions-status"]].filter(Boolean)
     .map(s=>`<div class="stat ${s[2]||""}"><b class="num">${s[0]}</b><span>${s[1]}</span></div>`).join("");
   $("posnote").textContent=botState?"Posities komen uit state.json van de GitHub Actions-bot (papieren positie: gekocht op het alert-moment).":"Geen bot-state gevonden: posities zijn berekend alsof je op elke geraakte sport kocht.";
-  for(const el of document.querySelectorAll(".card[data-c]")){const f=()=>{sel=el.dataset.c;store.set("sel",sel);render()};el.onclick=f;el.onkeydown=e=>{if(e.key==="Enter")f()}}
-  drawChart();
+  drawCharts();renderHelium();
 }
-const chart=$("chart");
-function drawChart(){
-  const c=cfg.coins.find(x=>x.name===sel)||cfg.coins[0],m=data[c?.name];$("charttitle").textContent=c?`${c.name}: ladder op de grafiek`:"Grafiek";
-  if(!m){chart.innerHTML="";return}
-  const v=view(c,m),W=chart.clientWidth,H=chart.clientHeight,pl=W<520?8:64,pr=W<520?8:16,pt=12,pb=24;
-  const ys=m.weekly.map(x=>x[4]),hs=m.weekly.map(x=>x[2]),ls=m.weekly.map(x=>x[3]),lv=v.lad.map(t=>v.anchor*(1+t.dd)),tp2=v.avg?v.avg*(1+cfg.exit.tp2_gain):null;
-  const all=hs.concat(ls,lv,[m.sma200w||ys[0]],tp2?[tp2]:[]),lo=Math.min(...all)*.92,hi=Math.max(...all)*1.04;
-  const X=i=>pl+(W-pl-pr)*i/(ys.length-1),Y=p=>pt+(H-pt-pb)*(Math.log(hi)-Math.log(p))/(Math.log(hi)-Math.log(lo));
-  const path=ys.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join("");
-  const ws=m.wsma.slice(-ys.length).map((p,i)=>p?`${X(i).toFixed(1)},${Y(p).toFixed(1)}`:null).filter(Boolean);
-  let s=ws.length>1?`<polyline points="${ws.join(" ")}" fill="none" stroke="var(--brick)" stroke-width="2" stroke-dasharray="6 4"/>`:"";
-  lv.forEach((p,i)=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--buy)" stroke-width="${v.hit[i]?2:1}" stroke-dasharray="${v.hit[i]?"":"3 4"}"/>`;
-    if(W>=520)s+=`<text x="${pl-6}" y="${Y(p)+4}" text-anchor="end" font-size="12" fill="var(--buy)">${fp(p)}</text>`});
-  if(tp2){s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(tp2)}" y2="${Y(tp2)}" stroke="var(--gold)" stroke-width="2"/>`;if(W>=520)s+=`<text x="${pl-6}" y="${Y(tp2)+4}" text-anchor="end" font-size="12" fill="var(--gold)">${fp(tp2)}</text>`}
-  const bw=Math.max(1.5,(W-pl-pr)/ys.length*.62);
-  m.weekly.forEach((k,i)=>{const up=k[4]>=k[1],col=up?"#1f9d5c":"#d23c2a",x=X(i),y1=Y(Math.max(k[1],k[4])),y2=Y(Math.min(k[1],k[4]));
+function drawCharts(){for(const svg of document.querySelectorAll("svg[data-chart]"))drawOne(svg)}
+function drawOne(chart){
+  const c=cfg.coins.find(x=>x.name===chart.dataset.chart),m=data[c?.name];if(!m){chart.innerHTML="";return}
+  const v=view(c,m),W=chart.clientWidth,H=chart.clientHeight,pl=52,pr=6,pt=8,pb=18;if(!W)return;
+  const wk=m.weekly.slice(-53),hs=wk.map(x=>x[2]),ls=wk.map(x=>x[3]),lv=v.lad.map(t=>v.anchor*(1+t.dd)),tp2=v.avg?v.avg*(1+cfg.exit.tp2_gain):null;
+  const all=hs.concat(ls,lv,tp2?[tp2]:[]),lo=Math.min(...all)*.95,hi=Math.max(...all)*1.03;
+  const X=i=>pl+(W-pl-pr)*(i+.5)/wk.length,Y=p=>pt+(H-pt-pb)*(Math.log(hi)-Math.log(p))/(Math.log(hi)-Math.log(lo));
+  let s="";
+  lv.forEach((p,i)=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--buy)" stroke-width="${v.hit[i]?2:1}" stroke-dasharray="${v.hit[i]?"":"3 4"}"/><text x="${pl-4}" y="${Y(p)+4}" text-anchor="end" font-size="11" fill="var(--buy)">${fp(p)}</text>`});
+  if(v.avg)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v.avg)}" y2="${Y(v.avg)}" stroke="#4a6fa5" stroke-width="1.5" stroke-dasharray="6 3"/>`;
+  if(tp2)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(tp2)}" y2="${Y(tp2)}" stroke="var(--gold)" stroke-width="2"/><text x="${pl-4}" y="${Y(tp2)+4}" text-anchor="end" font-size="11" fill="var(--gold)">${fp(tp2)}</text>`;
+  const bw=Math.max(1.2,(W-pl-pr)/wk.length*.6);
+  wk.forEach((k,i)=>{const col=k[4]>=k[1]?"#1f9d5c":"#d23c2a",x=X(i),y1=Y(Math.max(k[1],k[4])),y2=Y(Math.min(k[1],k[4]));
     s+=`<line x1="${x}" x2="${x}" y1="${Y(k[2])}" y2="${Y(k[3])}" stroke="${col}" stroke-width="1"/><rect x="${x-bw/2}" y="${y1}" width="${bw}" height="${Math.max(1,y2-y1)}" fill="${col}"/>`});
-  const lx=X(ys.length-1),ly=Y(ys.at(-1));s+=`<circle cx="${lx}" cy="${ly}" r="5" fill="var(--brick)"/>`;
-  const d0=new Date(m.weekly[0][0]),d1=new Date(m.weekly.at(-1)[0]),f=d=>d.toLocaleDateString("nl-NL",{month:"short",year:"2-digit"});
-  s+=`<text x="${pl}" y="${H-6}" font-size="12" fill="var(--mute)">${f(d0)}</text><text x="${W-pr}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mute)">${f(d1)}</text>`;
+  s+=`<circle cx="${X(wk.length-1)}" cy="${Y(m.price)}" r="4" fill="var(--ink)"/>`;
+  const f=d=>new Date(d).toLocaleDateString("nl-NL",{month:"short",year:"2-digit"});
+  s+=`<text x="${pl}" y="${H-4}" font-size="11" fill="var(--mute)">${f(wk[0][0])}</text><text x="${W-pr}" y="${H-4}" font-size="11" text-anchor="end" fill="var(--mute)">${f(wk.at(-1)[0])}</text>`;
   chart.innerHTML=s;
 }
-const ro=new ResizeObserver(drawChart);ro.observe(chart);
+const ro=new ResizeObserver(drawCharts);ro.observe($("cards"));
 
 // ---------- meldingen vanuit tab
-function loadSettings(){$("ntfy").value=store.get("ntfy","");$("hook").value=store.get("hook","");$("tabalerts").checked=store.get("tabalerts",false);$("browsernotif").checked=store.get("browsernotif",false)}
+function loadSettings(){$("helw").value=store.get("helwallet","");$("ntfy").value=store.get("ntfy","");$("hook").value=store.get("hook","");$("tabalerts").checked=store.get("tabalerts",false);$("browsernotif").checked=store.get("browsernotif",false)}
 async function send(title,body){
   const t=store.get("ntfy",""),h=store.get("hook","");const out=[];
   if(t)try{await fetch("https://ntfy.sh",{method:"POST",body:JSON.stringify({topic:t,title,message:body,priority:4})});out.push("ntfy")}catch(e){}
   if(h)try{await fetch(h,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:"DipStacker",embeds:[{title,description:body,color:3066993}]})});out.push("Discord")}catch(e){}
   return out;
 }
-$("save").onclick=async()=>{store.set("ntfy",$("ntfy").value.trim());store.set("hook",$("hook").value.trim());store.set("tabalerts",$("tabalerts").checked);store.set("browsernotif",$("browsernotif").checked);
+$("save").onclick=async()=>{store.set("helwallet",$("helw").value.trim());getHelium().then(renderHelium);store.set("ntfy",$("ntfy").value.trim());store.set("hook",$("hook").value.trim());store.set("tabalerts",$("tabalerts").checked);store.set("browsernotif",$("browsernotif").checked);
   if($("browsernotif").checked&&"Notification"in window&&Notification.permission==="default"){try{await Notification.requestPermission()}catch(e){}}
   $("setmsg").textContent="Opgeslagen in deze browser."};
 $("test").onclick=async()=>{$("save").onclick();const o=await send("✅ DipStacker test","Als je dit ziet werken je alerts.");$("setmsg").textContent=o.length?`Verstuurd via ${o.join(" en ")}.`:"Vul eerst een topic of webhook in."};
@@ -274,7 +287,7 @@ function checkAlerts(){
 
 async function refresh(){
   $("status").textContent="Verversen…";
-  const [f]=await Promise.all([getFng(),loadCfg()]);fng=f;
+  const [f]=await Promise.all([getFng(),loadCfg()]);fng=f;getHelium().then(renderHelium);
   await Promise.all(cfg.coins.map(async c=>{try{data[c.name]=await analyze(c)}catch(e){if(!data[c.name])data[c.name]=null}}));
   render();checkAlerts();
   const ok=cfg.coins.filter(c=>data[c.name]).length;

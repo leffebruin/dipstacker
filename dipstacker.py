@@ -233,96 +233,146 @@ def hours_since(iso):
 
 
 # ============================================================================ grafiek + uitleg
-def make_chart(name, m, anchor, ladder, filled, avg=None, tp2=None, sell=None):
-    """PNG: 2 jaar weekcloses, ladder-sporten, 200W SMA, gem. prijs en TP2."""
+HELIUM_MINTS = {  # Solana mints -> (naam, decimalen)
+    "hntyVP6YFm1Hg25TN9WGLqM12b8TQmcknKrdu1oxWux": ("HNT", 8),
+    "iotEVVZLEywoTn1QdwNPddxPWszn3zFhEot3MfL9fns": ("IOT", 6),
+    "mb1eu7TzEc71KxDpsmsKoucSSuuoGLv1drys1oP2jh6": ("MOBILE", 6),
+}
+
+
+def get_helium(wallet):
+    """Hotspots + tokensaldo via de gratis Helium Hotspot API (entities.nft.helium.io)."""
+    if not wallet:
+        return None
+    try:
+        r = requests.get(f"https://entities.nft.helium.io/v2/wallet/{wallet}", headers=UA, timeout=20)
+        r.raise_for_status()
+        j = r.json()
+    except Exception as e:
+        print(f"[warn] Helium: {e}")
+        return None
+    spots = []
+    for h in j.get("hotspots", []):
+        iot = (h.get("hotspot_infos") or {}).get("iot") or {}
+        spots.append({"name": h.get("name", "?"), "active": iot.get("is_active"), "city": iot.get("city")})
+    bal = {}
+    for b in j.get("balances", []):
+        if b.get("mint") in HELIUM_MINTS:
+            sym, dec = HELIUM_MINTS[b["mint"]]
+            raw = str(b.get("balance", "0"))
+            bal[sym] = float(raw) if "." in raw else int(raw) / 10 ** dec
+    price = None
+    try:
+        r = requests.get("https://api.coingecko.com/api/v3/simple/price",
+                         params={"ids": "helium", "vs_currencies": "eur"}, headers=UA, timeout=15)
+        price = r.json()["helium"]["eur"]
+    except Exception:
+        pass
+    return {"hotspots": spots, "balances": bal, "hnt_eur": price}
+
+
+def helium_lines(h, cur="€"):
+    if not h:
+        return []
+    act = sum(1 for x in h["hotspots"] if x["active"])
+    out = [f"📡 Helium: {len(h['hotspots'])} hotspot(s), {act} actief (beloning < 30 dagen)"]
+    for x in h["hotspots"][:3]:
+        out.append(f"   {'🟢' if x['active'] else '⚪'} {x['name']}" + (f" ({x['city']})" if x.get("city") else ""))
+    hnt = h["balances"].get("HNT")
+    if hnt is not None:
+        val = f" ≈ {cur}{hnt * h['hnt_eur']:,.2f}" if h.get("hnt_eur") else ""
+        out.append(f"   Saldo {hnt:,.2f} HNT{val}")
+    return out
+
+
+# ============================================================================ overzichtsgrafiek
+def overview_chart(results, cfg):
+    """Eén PNG met alle coins naast elkaar: weekcandles (1 jaar), ladder-sporten, gem. prijs, TP2."""
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import matplotlib.dates as mdates
+        from matplotlib.patches import Rectangle
+        from datetime import timedelta
     except Exception:
         return None
     try:
-        from matplotlib.patches import Rectangle
-        from datetime import timedelta
-        dates = [datetime.fromtimestamp(k[0] / 1000, timezone.utc) for k in m["weekly"]]
-        fig, ax = plt.subplots(figsize=(9, 4.6), dpi=110)
+        items = list(results.items())
+        n = len(items)
+        fig, axes = plt.subplots(1, n, figsize=(4.2 * n, 4.2), dpi=105, squeeze=False)
         fig.patch.set_facecolor("#e7e4df")
-        ax.set_facecolor("#ffffff")
-        wdt = timedelta(days=4.6)
-        for d, (_, o, h, l, c) in zip(dates, m["weekly"]):
-            col = "#1f9d5c" if c >= o else "#d23c2a"
-            ax.vlines(d, l, h, color=col, lw=0.9)
-            ax.add_patch(Rectangle((mdates.date2num(d - wdt / 2), min(o, c)), mdates.date2num(d + wdt / 2) - mdates.date2num(d - wdt / 2),
-                                   max(abs(c - o), c * 0.002), facecolor=col, edgecolor=col, lw=0.6))
-        ax.plot([], [], color="#1f9d5c", lw=6, label="weekcandles")
-        ws = [(d, v) for d, v in zip(dates, m["wsma200"][-len(dates):]) if v]
-        if ws:
-            ax.plot([d for d, _ in ws], [v for _, v in ws], color="#c8371e", lw=1.6, ls="--", label="200W SMA")
-        for i, t in enumerate(ladder):
-            lvl = anchor * (1 + t["dd"])
-            hit = i in filled
-            ax.axhline(lvl, color="#1f7a4d", lw=1.8 if hit else 0.9, ls="-" if hit else ":")
-            ax.text(dates[0], lvl, f" {t['dd'] * 100:.0f}%  {fp(lvl)}" + ("  ✓" if hit else ""), color="#1f7a4d",
-                    va="bottom", fontsize=8)
-        if avg:
-            ax.axhline(avg, color="#4a6fa5", lw=1.4, ls="-.", label=f"gem. prijs {fp(avg)}")
-        if tp2:
-            ax.axhline(tp2, color="#c99500", lw=1.8, label=f"TP2 {fp(tp2)}")
-        ax.scatter([dates[-1]], [m["price"]], s=70, color="#c8371e" if not sell else "#c99500", zorder=5)
-        ax.annotate(f"nu {fp(m['price'])}", (dates[-1], m["price"]), textcoords="offset points", xytext=(-8, 10),
-                    ha="right", fontsize=9, fontweight="bold")
-        ax.autoscale_view()
-        ax.set_yscale("log")
-        fmt = plt.FuncFormatter(lambda v, _: fp(v))
-        ax.yaxis.set_major_formatter(fmt)
-        ax.yaxis.set_minor_formatter(fmt)
-        ax.tick_params(axis="y", which="minor", labelsize=8)
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %y"))
-        ax.grid(alpha=0.25)
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
-        ax.set_title(f"{name}: dip-ladder (bovenste sport = -{abs(ladder[0]['dd']) * 100:.0f}% van top {fp(anchor)})",
-                     loc="left", fontsize=11, fontweight="bold")
-        ax.legend(loc="upper right", fontsize=8, frameon=False)
-        fig.tight_layout()
+        for ax, (name, (coin, cs, m)) in zip(axes[0], items):
+            ladder = ladder_for(coin, cfg)
+            cyc = cs.get("cycle")
+            anchor = cyc["anchor"] if cyc else (coin.get("anchor_price") or m["top365"])
+            filled = cyc["filled"] if cyc else []
+            avg = cyc["cost"] / cyc["coins"] if cyc and cyc["coins"] else None
+            wk = m["weekly"][-53:]
+            dates = [datetime.fromtimestamp(k[0] / 1000, timezone.utc) for k in wk]
+            ax.set_facecolor("#ffffff")
+            half = timedelta(days=2.4)
+            for d, (_, o, h, l, c) in zip(dates, wk):
+                col = "#1f9d5c" if c >= o else "#d23c2a"
+                ax.vlines(d, l, h, color=col, lw=0.8)
+                x0, x1 = mdates.date2num(d - half), mdates.date2num(d + half)
+                ax.add_patch(Rectangle((x0, min(o, c)), x1 - x0, max(abs(c - o), c * 0.003), color=col, lw=0))
+            for i, t in enumerate(ladder):
+                lvl = anchor * (1 + t["dd"])
+                hit = i in filled
+                ax.axhline(lvl, color="#1f7a4d", lw=1.6 if hit else 0.8, ls="-" if hit else ":")
+                ax.text(dates[0], lvl, f"{t['dd'] * 100:.0f}%{' ✓' if hit else ''}", color="#1f7a4d", fontsize=7, va="bottom")
+            if avg:
+                ax.axhline(avg, color="#4a6fa5", lw=1.2, ls="-.")
+                ax.axhline(avg * (1 + cfg["exit"]["tp2_gain"]), color="#c99500", lw=1.4)
+            ax.scatter([dates[-1]], [m["price"]], s=40, color="#14110f", zorder=5)
+            ax.autoscale_view()
+            ax.set_yscale("log")
+            fmt = plt.FuncFormatter(lambda v, _: fp(v))
+            ax.yaxis.set_major_formatter(fmt)
+            ax.yaxis.set_minor_formatter(fmt)
+            ax.tick_params(axis="y", which="both", labelsize=7)
+            ax.tick_params(axis="x", labelsize=7)
+            ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
+            ax.grid(alpha=0.2)
+            for sp in ("top", "right"):
+                ax.spines[sp].set_visible(False)
+            status = f"{len(filled)}/{len(ladder)} gekocht" if cyc else "geen dip"
+            ax.set_title(f"{name} {fp(m['price'])}  ·  {(m['price'] / anchor - 1) * 100:.0f}%  ·  {status}",
+                         loc="left", fontsize=10, fontweight="bold")
+        fig.text(0.01, 0.01, "groen = koop-sporten (✓ gekocht)   blauw = gem. prijs   goud = TP2   ● = nu",
+                 fontsize=8, color="#555")
+        fig.tight_layout(rect=(0, 0.04, 1, 1))
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=fig.get_facecolor())
         plt.close(fig)
         return buf.getvalue()
     except Exception as e:
-        print(f"[warn] grafiek {name}: {e}")
+        print(f"[warn] overzichtsgrafiek: {e}")
         return None
 
 
-def why_buy(name, m, fng, dd, strong, coin, cfg):
-    bt = cfg.get("backtest_notes", {}).get(name)
-    r = ["**Waarom kopen?**",
-         f"• {name} staat {dd * 100:.0f}% onder de 52-weken top. Volgens het plan koop je in sporten, "
-         f"zodat je gemiddelde prijs meezakt als het verder daalt."]
-    if m["rsi_d"] is not None and m["rsi_d"] < 30:
-        r.append(f"• RSI daily {m['rsi_d']:.0f}: oversold. Alleen is dat in de backtest een muntworp, dus timing, geen reden.")
-    if fng[0] is not None and fng[0] <= 25:
-        r.append(f"• Fear & Greed {fng[0]}: extreme angst. Kopen als anderen in paniek verkopen deed het historisch beter dan blind DCA.")
+# ============================================================================ alerts verzamelen
+EVENTS = []  # alles van één run komt in één bericht
+
+
+def event(coin, kind, emoji, head, info, why=None, prio=3):
+    EVENTS.append({"coin": coin, "kind": kind, "emoji": emoji, "head": head, "info": info, "why": why, "prio": prio})
+
+
+def why_buy_short(name, m, fng, strong, cfg):
+    r = []
     if strong:
-        r.append(f"• 🔥 {', '.join(strong)}: historisch de sterkste bodemzone (BTC stond daarna een jaar later ~altijd in de plus).")
+        r.append("🔥 " + " + ".join(strong))
+    if fng[0] is not None and fng[0] <= 25:
+        r.append(f"extreme angst (F&G {fng[0]})")
+    if m["rsi_d"] is not None and m["rsi_d"] < 30:
+        r.append(f"oversold (RSI {m['rsi_d']:.0f})")
+    bt = cfg.get("backtest_notes", {}).get(name)
     if bt:
-        r.append(f"• Backtest {name}: {bt}")
-    r.append("**Risico:** het kan nog verder zakken; daarvoor zijn de volgende sporten. Koop met limit orders, nooit all-in.")
-    return r
-
-
-def why_sell(kind, gain, m):
-    if kind == "tp1":
-        return ["**Waarom verkopen?**",
-                f"• Je staat {gain * 100:+.0f}% en de weekclose staat weer boven het 30-weeks gemiddelde (~200D): "
-                "het herstel is bevestigd.",
-                "• Met de helft verkopen zet je winst vast. Met de andere helft profiteer je als de rally doorloopt.",
-                "**Risico:** zakt het hierna weer, dan heb je in elk geval al winst genomen."]
-    return ["**Waarom verkopen?**",
-            f"• {gain * 100:+.0f}% op je gemiddelde prijs: het swing-doel (TP2) is gehaald.",
-            "• In de backtest was dit het moment waarop elke cyclus afgesloten werd. Daarna wacht je op de volgende dip.",
-            "**Risico:** het kan verder stijgen, maar zonder positie kun je de volgende dip weer volledig stacken."]
+        r.append(f"backtest: {bt}")
+    return " · ".join(r) or "ladder-niveau geraakt"
 
 
 # ============================================================================ kern
@@ -335,7 +385,6 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
     price = m["price"]
     cyc = cs.get("cycle")
 
-    # ---- cyclus starten
     if cyc is None:
         anchor = coin.get("anchor_price") or m["top365"]
         if price / anchor - 1 <= ladder[0]["dd"]:
@@ -344,7 +393,6 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
 
     if cyc:
         dd = price / cyc["anchor"] - 1
-        # ---- ladder: koop-tranches
         new = [i for i, t in enumerate(ladder) if dd <= t["dd"] and i not in cyc["filled"]]
         if new:
             eur = sum(budget * ladder[i]["pct"] / 100 for i in new)
@@ -354,97 +402,97 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
                 cyc["coins"] += amt / price
                 cyc["cost"] += amt
                 cyc["filled"].append(i)
-            strong = strong_zone(m)
-            nums = "+".join(str(i + 1) for i in new)
-            title = f"🟢 {name} KOOP tranche {nums}/{len(ladder)}" + (" 🔥" if strong else "")
             nxt = [t for i, t in enumerate(ladder) if i not in cyc["filled"]]
-            body = context_lines(m, fng) + [
-                "",
-                f"Drawdown {dd * 100:.0f}% vanaf top {fp(cyc['anchor'])}",
-                f"👉 Koop {cur}{eur:,.0f} {name} (tranche {nums}, {sum(ladder[i]['pct'] for i in new)}% van je {name}-budget)",
-                f"Gem. prijs na deze koop: {fp(cyc['cost'] / cyc['coins'])} | totaal ingezet {cur}{cyc['cost']:,.0f}/{cur}{budget:,.0f}",
-            ]
-            if nxt:
-                body.append(f"Volgende tranche: {fp(cyc['anchor'] * (1 + nxt[0]['dd']))} ({nxt[0]['dd'] * 100:.0f}%)")
-            body += [""] + why_buy(name, m, fng, dd, strong, coin, cfg)
-            img = make_chart(name, m, cyc["anchor"], ladder, cyc["filled"], avg=cyc["cost"] / cyc["coins"])
-            notify(title, "\n".join(body), priority=4 if not strong else 5,
-                   tags=["green_circle", name.lower()], color=0x2ECC71, dry=dry, image=img)
+            strong = strong_zone(m)
+            info = f"{fp(price)} · {dd * 100:.0f}% v. top · gem. {fp(cyc['cost'] / cyc['coins'])}"
+            info += f" · volgende {fp(cyc['anchor'] * (1 + nxt[0]['dd']))}" if nxt else " · ladder vol"
+            event(name, "buy", "🟢", f"{name}: koop {cur}{eur:,.0f} (deel {'+'.join(str(i + 1) for i in new)}/{len(ladder)})",
+                  info, why_buy_short(name, m, fng, strong, cfg), prio=5 if strong else 4)
 
-        # ---- waarschuwing bij extreme crash (LUNA-scenario)
         if dd <= -0.90 and not cyc.get("warned90"):
-            notify(f"⚠️ {name} -90% vanaf top",
-                   "\n".join(context_lines(m, fng) + ["", "Ladder is op. Dit is LUNA/FTT-terrein: check of het project "
-                                                          "nog leeft voordat je meer bijkoopt."]),
-                   priority=5, tags=["warning"], color=0xE67E22, dry=dry)
+            event(name, "warn", "⚠️", f"{name}: -90% vanaf top", f"{fp(price)}",
+                  "Ladder is op. Check of het project nog leeft voordat je meer koopt (LUNA/FTT-risico).", prio=5)
             cyc["warned90"] = True
 
-        # ---- exits (swing)
         if cyc["coins"] > 0:
             avg = cyc["cost"] / cyc["coins"]
             gain = price / avg - 1
             reclaim = m["sma30w"] is not None and m["week_close"] is not None and m["week_close"] > m["sma30w"]
             if not cyc["tp1"] and reclaim and gain >= ex["tp1_min_gain"]:
                 pct = ex["tp1_sell_pct"]
-                sell_val = cyc["coins"] * pct / 100 * price
                 cyc["coins"] *= 1 - pct / 100
                 cyc["cost"] *= 1 - pct / 100
                 cyc["tp1"] = True
-                notify(f"💰 {name} TP1: verkoop {pct}%",
-                       "\n".join(context_lines(m, fng) + [
-                           "", f"Weekclose {fp(m['week_close'])} boven 30W SMA {fp(m['sma30w'])} en {gain * 100:+.0f}% op gem. {fp(avg)}",
-                           f"👉 Verkoop {pct}% van je {name}-dippositie (~{cur}{sell_val:,.0f})",
-                           f"Rest verkopen bij {fp(avg * (1 + ex['tp2_gain']))} (TP2)", ""] + why_sell("tp1", gain, m)),
-                       priority=4, tags=["moneybag"], color=0xF1C40F, dry=dry,
-                       image=make_chart(name, m, cyc["anchor"], ladder, cyc["filled"], avg=avg,
-                                        tp2=avg * (1 + ex["tp2_gain"]), sell=True))
+                event(name, "tp1", "💰", f"{name}: verkoop {pct}% (TP1)",
+                      f"{fp(price)} · {gain * 100:+.0f}% op gem. {fp(avg)} · rest bij {fp(avg * (1 + ex['tp2_gain']))}",
+                      "Weekclose weer boven 30W SMA (~200D): herstel bevestigd. Winst vastzetten, rest laten lopen.", prio=4)
             elif gain >= ex["tp2_gain"]:
-                notify(f"💰💰 {name} TP2: verkoop de rest",
-                       "\n".join(context_lines(m, fng) + [
-                           "", f"{gain * 100:+.0f}% op je gemiddelde prijs {fp(avg)}",
-                           f"👉 Verkoop de rest (~{cur}{cyc['coins'] * price:,.0f}). Ladder reset voor de volgende dip.", ""]
-                           + why_sell("tp2", gain, m)),
-                       priority=4, tags=["moneybag"], color=0xF1C40F, dry=dry,
-                       image=make_chart(name, m, cyc["anchor"], ladder, cyc["filled"], avg=avg,
-                                        tp2=avg * (1 + ex["tp2_gain"]), sell=True))
+                event(name, "tp2", "💰", f"{name}: verkoop de rest (TP2)",
+                      f"{fp(price)} · {gain * 100:+.0f}% op gem. {fp(avg)}",
+                      "Swing-doel gehaald; zo sloot elke backtest-cyclus. Ladder reset voor de volgende dip.", prio=4)
                 cs["cycle"] = None
 
-    # ---- vaste prijs-targets
     hits = cs.setdefault("targets_hit", [])
     for target in coin.get("price_alerts_below", []):
         k = str(target)
         if price <= target and k not in hits:
-            notify(f"🎯 {name} onder {fp(target)}", "\n".join(context_lines(m, fng)),
-                   priority=4, tags=["dart"], color=0x3498DB, dry=dry)
+            event(name, "target", "🎯", f"{name} onder {fp(target)}", f"{fp(price)}")
             hits.append(k)
         elif price > target * 1.03 and k in hits:
             hits.remove(k)
 
-    # ---- flash crash
     crash = coin.get("crash_pct_24h", cfg.get("crash_pct_24h", 10))
     if m["chg24"] is not None and m["chg24"] <= -crash and hours_since(cs.get("last_crash")) >= 12:
-        notify(f"🚨 {name} {m['chg24']:.1f}% in 24u",
-               "\n".join(context_lines(m, fng) + ["", "Capitulatie-candle. Niet in paniek: volg je ladder."]),
-               priority=5, tags=["rotating_light"], color=0xE74C3C, dry=dry)
+        event(name, "crash", "🚨", f"{name} {m['chg24']:.1f}% in 24u", f"{fp(price)}",
+              "Capitulatie-candle. Niet in paniek: volg je ladder.", prio=5)
         cs["last_crash"] = now_iso
 
 
-def summary_line(coin, cfg, cs, m):
+def status_line(coin, cfg, cs, m):
     name = coin.get("name", coin["symbol"])
-    cur = cfg.get("currency", "€")
     ladder = ladder_for(coin, cfg)
     cyc = cs.get("cycle")
     if not cyc:
         anchor = coin.get("anchor_price") or m["top365"]
-        return (f"**{name}** {fp(m['price'])} | {(m['price'] / anchor - 1) * 100:+.0f}% v. top | "
-                f"geen cyclus, start bij {fp(anchor * (1 + ladder[0]['dd']))}")
+        return (f"**{name}** {fp(m['price'])} · {(m['price'] / anchor - 1) * 100:.0f}% · "
+                f"eerste koop bij {fp(anchor * (1 + ladder[0]['dd']))}")
     avg = cyc["cost"] / cyc["coins"] if cyc["coins"] else None
     nxt = [t for i, t in enumerate(ladder) if i not in cyc["filled"]]
-    s = (f"**{name}** {fp(m['price'])} | {(m['price'] / cyc['anchor'] - 1) * 100:+.0f}% v. top | "
-         f"{len(cyc['filled'])}/{len(ladder)} tranches, gem {fp(avg)} ({(m['price'] / avg - 1) * 100:+.0f}%)")
-    if nxt:
-        s += f" | volgende {fp(cyc['anchor'] * (1 + nxt[0]['dd']))}"
-    return s
+    s = (f"**{name}** {fp(m['price'])} · {len(cyc['filled'])}/{len(ladder)} gekocht · "
+         f"gem. {fp(avg)} ({(m['price'] / avg - 1) * 100:+.0f}%)")
+    return s + (f" · volgende {fp(cyc['anchor'] * (1 + nxt[0]['dd']))}" if nxt else "")
+
+
+def flush(cfg, results, fng, dry, summary, helium=None):
+    """Stuur alles van deze run als één bericht met één overzichtsgrafiek."""
+    evs = list(EVENTS)
+    EVENTS.clear()
+    # crash-melding samenvoegen met een koop-melding van dezelfde coin
+    for c in [e for e in evs if e["kind"] == "crash"]:
+        other = [e for e in evs if e["coin"] == c["coin"] and e is not c]
+        if other:
+            other[0]["info"] += f" · 🚨 {c['head'].split(' ', 1)[1]}"
+            evs.remove(c)
+    if not evs and not summary:
+        return
+    if evs:
+        title = "DipStacker · " + "  ".join(f"{e['emoji']} {e['coin']}" for e in evs)
+    else:
+        title = "📊 DipStacker dagoverzicht"
+    parts = []
+    for e in evs:
+        block = f"**{e['emoji']} {e['head']}**\n{e['info']}"
+        if e["why"]:
+            block += f"\n↳ {e['why']}"
+        parts.append(block)
+    stand = ["**Stand**" + (f" · F&G {fng[0]} ({fng[1]})" if fng[0] is not None else "")]
+    stand += [status_line(c, cfg, cs, m) for c, cs, m in results.values()]
+    if summary and helium:
+        stand += [""] + helium_lines(helium, cfg.get("currency", "€"))
+    body = "\n\n".join(parts + ["\n".join(stand)])
+    prio = max([e["prio"] for e in evs], default=2)
+    notify(title, body, priority=prio, tags=["chart_with_downwards_trend"], color=0x2ECC71 if evs else 0x95A5A6,
+           dry=dry, image=overview_chart(results, cfg))
 
 
 SIGNALS_FILE = ROOT / "signals.json"
@@ -482,6 +530,9 @@ def run_once(cfg, state, dry=False, force_summary=False):
     now_iso = now.isoformat()
     fng = get_fear_greed()
     results, fails = {}, 0
+    names = {c.get("name", c["symbol"]) for c in cfg["coins"]}
+    for k in [k for k in state["coins"] if k not in names]:
+        state["coins"].pop(k)  # coins die uit config zijn gehaald
     for coin in cfg["coins"]:
         name = coin.get("name", coin["symbol"])
         try:
@@ -500,13 +551,12 @@ def run_once(cfg, state, dry=False, force_summary=False):
 
     sh = cfg.get("daily_summary_hour_utc")
     today = now.date().isoformat()
-    if results and (force_summary or (sh is not None and now.hour >= sh and state.get("last_summary") != today)):
-        lines = [f"Fear & Greed: {fng[0]} ({fng[1]})", ""] if fng[0] is not None else []
-        lines += [summary_line(c, cfg, cs, m) for c, cs, m in results.values()]
-        notify("📊 DipStacker dagoverzicht", "\n".join(lines), priority=2, tags=["bar_chart"],
-               color=0x95A5A6, dry=dry)
-        if not force_summary:
-            state["last_summary"] = today
+    summary = bool(results) and (force_summary or (sh is not None and now.hour >= sh and state.get("last_summary") != today))
+    helium = get_helium(cfg.get("helium_wallet")) if summary else None
+    if results:
+        flush(cfg, results, fng, dry, summary, helium)
+    if summary and not force_summary:
+        state["last_summary"] = today
     return fails == len(cfg["coins"])
 
 
