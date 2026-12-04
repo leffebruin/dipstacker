@@ -1,0 +1,65 @@
+# ===================== DipStacker config =====================
+# Totaal bedrag dat je voor dip-swings reserveert (geld dat je kunt missen).
+total_budget: 5000
+currency: "€"
+
+# Ladders: dd = drawdown vanaf de 52-weken top, pct = % van het coin-budget.
+# Dit zijn exact de ladders uit de backtest (backtest.py).
+ladders:
+  btc:
+    - {dd: -0.35, pct: 15}
+    - {dd: -0.45, pct: 20}
+    - {dd: -0.55, pct: 25}
+    - {dd: -0.65, pct: 40}
+  alt:
+    - {dd: -0.50, pct: 15}
+    - {dd: -0.60, pct: 20}
+    - {dd: -0.70, pct: 25}
+    - {dd: -0.80, pct: 40}
+
+# Swing-exits
+exit:
+  tp1_min_gain: 0.20   # TP1: weekclose boven 30W SMA (~200D) EN minstens +20% op gem. prijs
+  tp1_sell_pct: 50     #      dan 50% verkopen
+  tp2_gain: 0.50       # TP2: rest verkopen op +50% op gem. prijs
+
+crash_pct_24h: 10          # 🚨 alert bij >10% daling in 24u (per coin aan te passen)
+daily_summary_hour_utc: 7  # dagoverzicht rond 08:00 NL-tijd (null = uit)
+
+# weight = % van total_budget. Moet optellen tot 100.
+# anchor_price (optioneel): zelf de top kiezen waar de ladder vanaf rekent.
+# price_alerts_below (optioneel): extra vaste prijsalerts.
+coins:
+  - name: SOL
+    symbol: SOLUSDT
+    ladder_type: alt
+    weight: 35
+    crash_pct_24h: 12
+    price_alerts_below: [60, 50]
+  - name: BTC
+    symbol: BTCUSDT
+    ladder_type: btc
+    weight: 25
+    mvrv_asset: btc
+    crash_pct_24h: 8
+  - name: ETH
+    symbol: ETHUSDT
+    ladder_type: alt
+    weight: 20
+    mvrv_asset: eth
+  - name: LINK
+    symbol: LINKUSDT
+    ladder_type: alt
+    weight: 10
+  - name: XRP
+    symbol: XRPUSDT
+    ladder_type: alt
+    weight: 10
+
+# Korte backtest-uitleg die in de koop-alerts komt (weekdata, zie backtest.py)
+backtest_notes:
+  SOL: "3/3 cycli met winst (mediaan +56%), maar in 2022 eerst -83% tussentijds en 100 weken wachten."
+  BTC: "4/4 cycli met winst (mediaan +52%), ergste tussenstand -44%."
+  ETH: "5/5 cycli met winst (mediaan +50%), ergste tussenstand -67%."
+  LINK: "12/12 cycli met winst (mediaan +58%), ergste tussenstand -48%."
+  XRP: "4/4 cycli met winst (mediaan +60%), ergste tussenstand -78% (2018-2021)."

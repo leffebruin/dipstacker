@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DipStacker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nuchter handelsbureau, cijfers eerst, wat-moet-ik-nu-doen
+   IDEA: een kooporder-ladder op millimeterpapier
+   PICTURE: per coin een ladder met sporten op prijs, live prijs als marker
+   COLOUR+TYPE: stone/zwart/baksteenrood, groen voor gevulde sporten; Schibsted Grotesk
+   LAYOUT: verdict-balk, coin-kaarten met ladder, grafiek, strategie, instellingen */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#14110f,#ece8e2);--mute:light-dark(#6b645c,#a39b91);--line:light-dark(#d3cec6,#38332e);--brick:#c8371e;--buy:light-dark(#1f7a4d,#46c486);--gold:light-dark(#9a6b00,#e3b23c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}
+.mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:700}
+button.ghost{background:transparent;color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:16px}
+.top h1{font-size:clamp(32px,5vw,48px);font-weight:800;letter-spacing:-.02em}
+.verdict{font-size:clamp(18px,2.2vw,22px);font-weight:500;max-width:62ch;margin:14px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:18px}
+.stat b{display:block;font-size:clamp(24px,3.4vw,34px);line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.fg b{color:var(--brick)}
+.status{font-size:13px;color:var(--mute)}
+</style>
+<header class="band">
+  <div class="top">
+    <h1>DipStacker</h1>
+    <div class="status" id="status">Laden…</div>
+  </div>
+  <p class="verdict" id="verdict">Live koersen ophalen bij Binance…</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px;cursor:pointer;transition:border-color .2s}
+.card.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ch h2{font-size:24px;font-weight:800}
+.price{font-size:22px;font-weight:700}
+.tag{font-size:13px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.go{background:var(--buy);color:#fff;border-color:var(--buy)}.tag.tp{background:var(--gold);color:#111;border-color:var(--gold)}.tag.fire{background:var(--brick);color:#fff;border-color:var(--brick)}
+.ladder{position:relative;display:flex;flex-direction:column;gap:6px}
+.rung{display:grid;grid-template-columns:3.4em 1fr auto;gap:10px;align-items:center;font-size:14px}
+.bar{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--buy);border-radius:5px}
+.rung.done .lv{color:var(--buy);font-weight:700}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:14px}
+.meta span{color:var(--mute)}
+.todo{font-weight:700;border-top:1px dashed var(--line);padding-top:10px;font-size:15px}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="grid" id="cards"></div>
+  <p class="mute" style="font-size:13px;margin:10px 0 0" id="posnote"></p>
+</section>
+
+<style>
+.chartbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="chartbox">
+    <h2 style="font-size:22px" id="charttitle">Grafiek</h2>
+    <p class="mute" style="margin:4px 0 8px;font-size:14px">Weekcloses van 2 jaar, met je ladder-sporten, 200W SMA en de verkoopdoelen. Tik een coin-kaart om te wisselen.</p>
+    <div class="fig"><svg id="chart" role="img" aria-label="Koersgrafiek met ladder"></svg></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>koers</span><span><i style="background:var(--buy)"></i>koop-sporten</span><span><i style="background:var(--brick)"></i>200W SMA</span><span><i style="background:var(--gold)"></i>TP2 (+50%)</span></div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.r,th.r{text-align:right}
+.rules li{margin-bottom:8px}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+<section class="band two">
+  <div>
+    <h2 style="font-size:28px">De strategie</h2>
+    <ol class="rules">
+      <li><b>Kopen in 4 sporten</b> vanaf de 52-weken top. Alts −50/−60/−70/−80%, BTC −35/−45/−55/−65%. Sporten 15/20/25/40% van je coin-budget: diep kopen weegt het zwaarst.</li>
+      <li><b>TP1</b>: 50% verkopen zodra een weekclose boven de 30W SMA (~200D) sluit én je ≥ +20% staat.</li>
+      <li><b>TP2</b>: rest verkopen op +50% boven je gemiddelde prijs. Daarna start de ladder opnieuw.</li>
+      <li><b>🔥 Sterke zone</b>: onder de 200W SMA of MVRV &lt; 1. Bij BTC stond je daarna een jaar later bijna altijd in de plus.</li>
+    </ol>
+    <p class="mute" style="font-size:14px">Eerlijk risico: coins die naar 0 gingen (LUNA, FTT) zitten niet in de backtest. In 2018 en 2022 duurde een cyclus 1,5–2 jaar met −40% tot −83% tussentijds. Geen financieel advies.</p>
+  </div>
+  <div>
+    <h2 style="font-size:28px">Backtest (weekdata)</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Coin</th><th class="r">Cycli</th><th class="r">Winst</th><th class="r">Mediaan</th><th class="r">Ergste dip</th></tr></thead>
+      <tbody id="bt"></tbody>
+    </table></div>
+    <p class="mute" style="font-size:13px">Binance/CoinMetrics data 2017–2026 (SOL vanaf 2020). Mediaan = rendement op ingezet geld per cyclus.</p>
+  </div>
+</section>
+
+<style>
+details.set{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+details.set summary{font-weight:700;cursor:pointer;min-height:28px}
+.form{display:grid;gap:12px;margin-top:12px;max-width:640px}
+.form label{display:grid;gap:4px;font-size:14px}
+.form input[type=text],.form input[type=number]{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px}
+.chk input{width:22px;height:22px}
+</style>
+<section class="band" style="padding-top:0">
+  <details class="set" id="settings">
+    <summary>Instellingen en meldingen vanuit deze tab</summary>
+    <div class="form">
+      <p class="mute" style="margin:0;font-size:14px">De 24/7 alerts komen van GitHub Actions. Deze instellingen blijven alleen in deze browser en zijn handig als je het dashboard open hebt staan of de koppeling wilt testen.</p>
+      <label>ntfy topic<input type="text" id="ntfy" autocomplete="off" placeholder="dipstacker-levy-…"></label>
+      <label>Discord webhook-URL<input type="text" id="hook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>
+      <label class="chk"><input type="checkbox" id="tabalerts"> Stuur ook alerts vanuit deze tab (alleen als GitHub Actions niet draait, anders dubbel)</label>
+      <label class="chk"><input type="checkbox" id="browsernotif"> Browsermelding als er een sport geraakt wordt</label>
+      <div class="row"><button id="save">Opslaan</button><button class="ghost" id="test">Stuur testmelding</button><span class="mute" id="setmsg" style="font-size:14px"></span></div>
+    </div>
+  </details>
+  <p class="mute" style="font-size:13px;margin-top:18px">Data: Binance (koersen), alternative.me (Fear &amp; Greed), CoinMetrics (MVRV). Ververst elke minuut.</p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+<script>
+{
+const DEFAULT = {total_budget:5000,currency:"€",
+  ladders:{btc:[{dd:-.35,pct:15},{dd:-.45,pct:20},{dd:-.55,pct:25},{dd:-.65,pct:40}],
+           alt:[{dd:-.5,pct:15},{dd:-.6,pct:20},{dd:-.7,pct:25},{dd:-.8,pct:40}]},
+  exit:{tp1_min_gain:.2,tp1_sell_pct:50,tp2_gain:.5},
+  coins:[{name:"SOL",symbol:"SOLUSDT",ladder_type:"alt",weight:35},{name:"BTC",symbol:"BTCUSDT",ladder_type:"btc",weight:25,mvrv_asset:"btc"},
+         {name:"ETH",symbol:"ETHUSDT",ladder_type:"alt",weight:20,mvrv_asset:"eth"},{name:"LINK",symbol:"LINKUSDT",ladder_type:"alt",weight:10},
+         {name:"XRP",symbol:"XRPUSDT",ladder_type:"alt",weight:10}]};
+const BT=[["SOL",3,"3/3","+56%","−83%"],["BTC",4,"4/4","+52%","−44%"],["ETH",5,"5/5","+50%","−67%"],["LINK",12,"12/12","+58%","−48%"],["XRP",4,"4/4","+60%","−78%"]];
+const HOSTS=["https://data-api.binance.vision","https://api.binance.com"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fp=p=>p==null?"?":p>=1000?"$"+Math.round(p).toLocaleString("en-US"):p>=1?"$"+p.toFixed(2):"$"+p.toFixed(5);
+const pct=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(0)+"%";
+const sma=(a,n)=>a.length>=n?a.slice(-n).reduce((s,v)=>s+v,0)/n:null;
+function rsi(c,n=14){if(c.length<n+1)return null;let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}g/=n;l/=n;
+  for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l===0?100:100-100/(1+g/l)}
+const store={get(k,d){try{const v=localStorage.getItem("ds_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ds_"+k,JSON.stringify(v))}catch(e){}}};
+
+let cfg=DEFAULT, botState=null, data={}, sel=store.get("sel","SOL"), fng=[null,null];
+
+async function klines(sym,iv,lim){let err;for(const h of HOSTS){try{const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);if(!r.ok)throw new Error(r.status);return (await r.json()).map(k=>[+k[0],+k[4]])}catch(e){err=e}}throw err}
+async function getFng(){try{const r=await fetch("https://api.alternative.me/fng/?limit=1");const d=(await r.json()).data[0];return [+d.value,d.value_classification]}catch(e){return [null,null]}}
+async function getMvrv(a){if(!a)return null;try{const r=await fetch(`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=${a}&metrics=CapMVRVCur&page_size=1&paging_from=end`);const j=await r.json();return +j.data.at(-1).CapMVRVCur}catch(e){return null}}
+
+async function loadCfg(){
+  try{const r=await fetch("config.yaml",{cache:"no-store"});if(r.ok&&window.jsyaml)cfg=jsyaml.load(await r.text())}catch(e){}
+  try{const r=await fetch("state.json",{cache:"no-store"});if(r.ok)botState=await r.json()}catch(e){}
+}
+async function analyze(c){
+  const [d,h4,w]=await Promise.all([klines(c.symbol,"1d",400),klines(c.symbol,"4h",200),klines(c.symbol,"1w",260)]);
+  const dc=d.map(x=>x[1]),hc=h4.map(x=>x[1]),wc=w.map(x=>x[1]),done=wc.slice(0,-1),price=dc.at(-1);
+  return {price,top365:Math.max(...dc.slice(-365)),chg24:hc.length>=7?price/hc.at(-7)-1:null,rsi:rsi(dc),rsi4:rsi(hc),
+    sma200w:sma(wc,200),weekClose:done.at(-1),sma30w:sma(done,30),mvrv:await getMvrv(c.mvrv_asset),weekly:w.slice(0,-1).slice(-104).concat([w.at(-1)]),
+    wsma:wc.map((_,i)=>i>=199?sma(wc.slice(0,i+1),200):null).slice(-105)};
+}
+function ladderOf(c){return c.ladder||cfg.ladders[c.ladder_type||"alt"]}
+function view(c,m){
+  const lad=ladderOf(c),budget=cfg.total_budget*c.weight/100,cyc=botState?.coins?.[c.name]?.cycle||null;
+  const anchor=cyc?.anchor||c.anchor_price||m.top365,dd=m.price/anchor-1;
+  const hit=lad.map((t,i)=>cyc?cyc.filled.includes(i):dd<=t.dd);
+  let coins=0,cost=0;if(cyc){coins=cyc.coins;cost=cyc.cost}else lad.forEach((t,i)=>{if(hit[i]){const a=budget*t.pct/100;coins+=a/(anchor*(1+t.dd));cost+=a}});
+  const avg=coins?cost/coins:null,gain=avg?m.price/avg-1:null;
+  const strong=[];if(m.sma200w&&m.price<m.sma200w)strong.push("onder 200W SMA");if(m.mvrv!=null&&m.mvrv<1)strong.push("MVRV < 1");
+  const nxt=lad.findIndex((t,i)=>!hit[i]);
+  let todo,tag;
+  if(gain!=null&&gain>=cfg.exit.tp2_gain){todo=`Verkoop de rest: ${pct(gain)} op gem. ${fp(avg)}`;tag=["tp","TP2"]}
+  else if(gain!=null&&!cyc?.tp1&&m.weekClose>m.sma30w&&gain>=cfg.exit.tp1_min_gain){todo=`Verkoop ${cfg.exit.tp1_sell_pct}%: weekclose boven 30W SMA en ${pct(gain)}`;tag=["tp","TP1"]}
+  else if(hit.some(Boolean)){const n=hit.filter(Boolean).length;todo=`${n}/${lad.length} sporten geraakt, ${cfg.currency}${Math.round(cost).toLocaleString("nl-NL")} van ${cfg.currency}${Math.round(budget).toLocaleString("nl-NL")} ingezet`+(nxt>=0?`. Volgende koop bij ${fp(anchor*(1+lad[nxt].dd))}`:". Ladder vol, wachten op herstel");tag=["go","Kopen"]}
+  else{todo=`Nog geen dip. Eerste koop bij ${fp(anchor*(1+lad[0].dd))}`;tag=["","Wachten"]}
+  return {lad,budget,anchor,dd,hit,avg,gain,strong,todo,tag,cyc};
+}
+function card(c){
+  const m=data[c.name];if(!m)return `<article class="card"><div class="ch"><h2>${esc(c.name)}</h2><span class="mute">${m===null?"geen data":"laden…"}</span></div></article>`;
+  const v=view(c,m);
+  const rungs=v.lad.map((t,i)=>{const lvl=v.anchor*(1+t.dd);const prog=Math.max(0,Math.min(1,(1-m.price/v.anchor)/(-t.dd)));
+    return `<div class="rung ${v.hit[i]?"done":""}"><span class="lv num">${(t.dd*100).toFixed(0)}%</span><div class="bar"><i style="width:${(prog*100).toFixed(0)}%"></i></div><span class="num">${fp(lvl)} · ${t.pct}%</span></div>`}).join("");
+  return `<article class="card ${sel===c.name?"sel":""}" data-c="${esc(c.name)}" tabindex="0">
+    <div class="ch"><h2>${esc(c.name)}</h2><span class="price num">${fp(m.price)}</span></div>
+    <div class="row"><span class="tag ${v.tag[0]}">${v.tag[1]}</span>${v.strong.length?`<span class="tag fire">🔥 ${esc(v.strong.join(", "))}</span>`:""}<span class="tag num">${pct(v.dd)} v. top ${fp(v.anchor)}</span></div>
+    <div class="ladder">${rungs}</div>
+    <div class="meta"><div><span>24u</span> <b class="num">${m.chg24==null?"?":pct(m.chg24)}</b></div><div><span>RSI D / 4h</span> <b class="num">${m.rsi?.toFixed(0)} / ${m.rsi4?.toFixed(0)}</b></div>
+      <div><span>200W SMA</span> <b class="num">${fp(m.sma200w)}</b></div><div><span>${m.mvrv!=null?"MVRV":"52w-top"}</span> <b class="num">${m.mvrv!=null?m.mvrv.toFixed(2):fp(v.anchor)}</b></div>
+      ${v.avg?`<div><span>Gem. / resultaat</span> <b class="num">${fp(v.avg)} ${pct(v.gain)}</b></div><div><span>TP2</span> <b class="num">${fp(v.avg*(1+cfg.exit.tp2_gain))}</b></div>`:""}</div>
+    <div class="todo">${esc(v.todo)}</div></article>`;
+}
+function render(){
+  $("cards").innerHTML=cfg.coins.map(card).join("");
+  const loaded=cfg.coins.filter(c=>data[c.name]);
+  const buys=loaded.filter(c=>view(c,data[c.name]).tag[1]==="Kopen").map(c=>c.name);
+  const tps=loaded.filter(c=>view(c,data[c.name]).tag[0]==="tp").map(c=>c.name);
+  let vd=fng[0]!=null&&fng[0]<=25?`Extreme angst (${fng[0]}/100). `:"";
+  vd+=tps.length?`Winst nemen bij ${tps.join(", ")}. `:"";
+  vd+=buys.length?`Ladder actief bij ${buys.join(", ")}: koop volgens de sporten, nooit all-in.`:"Nog geen coin op een koopsport. Geduld.";
+  $("verdict").textContent=vd;
+  const b=loaded.find(c=>c.name==="BTC");
+  $("stats").innerHTML=[[fng[0]??"?","Fear & Greed"+(fng[1]?` · ${esc(fng[1])}`:""),"fg"],b?[fp(data.BTC.price),"BTC"]:null,
+    [cfg.currency+Number(cfg.total_budget).toLocaleString("nl-NL"),"dip-budget"],[botState?"actief":"niet gevonden","GitHub Actions-status"]].filter(Boolean)
+    .map(s=>`<div class="stat ${s[2]||""}"><b class="num">${s[0]}</b><span>${s[1]}</span></div>`).join("");
+  $("posnote").textContent=botState?"Posities komen uit state.json van de GitHub Actions-bot (papieren positie: gekocht op het alert-moment).":"Geen bot-state gevonden: posities zijn berekend alsof je op elke geraakte sport kocht.";
+  for(const el of document.querySelectorAll(".card[data-c]")){const f=()=>{sel=el.dataset.c;store.set("sel",sel);render()};el.onclick=f;el.onkeydown=e=>{if(e.key==="Enter")f()}}
+  drawChart();
+}
+const chart=$("chart");
+function drawChart(){
+  const c=cfg.coins.find(x=>x.name===sel)||cfg.coins[0],m=data[c?.name];$("charttitle").textContent=c?`${c.name}: ladder op de grafiek`:"Grafiek";
+  if(!m){chart.innerHTML="";return}
+  const v=view(c,m),W=chart.clientWidth,H=chart.clientHeight,pl=W<520?8:64,pr=W<520?8:16,pt=12,pb=24;
+  const ys=m.weekly.map(x=>x[1]),lv=v.lad.map(t=>v.anchor*(1+t.dd)),tp2=v.avg?v.avg*(1+cfg.exit.tp2_gain):null;
+  const all=ys.concat(lv,[m.sma200w||ys[0]],tp2?[tp2]:[]),lo=Math.min(...all)*.92,hi=Math.max(...all)*1.04;
+  const X=i=>pl+(W-pl-pr)*i/(ys.length-1),Y=p=>pt+(H-pt-pb)*(Math.log(hi)-Math.log(p))/(Math.log(hi)-Math.log(lo));
+  const path=ys.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join("");
+  const ws=m.wsma.slice(-ys.length).map((p,i)=>p?`${X(i).toFixed(1)},${Y(p).toFixed(1)}`:null).filter(Boolean);
+  let s=ws.length>1?`<polyline points="${ws.join(" ")}" fill="none" stroke="var(--brick)" stroke-width="2" stroke-dasharray="6 4"/>`:"";
+  lv.forEach((p,i)=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--buy)" stroke-width="${v.hit[i]?2:1}" stroke-dasharray="${v.hit[i]?"":"3 4"}"/>`;
+    if(W>=520)s+=`<text x="${pl-6}" y="${Y(p)+4}" text-anchor="end" font-size="12" fill="var(--buy)">${fp(p)}</text>`});
+  if(tp2){s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(tp2)}" y2="${Y(tp2)}" stroke="var(--gold)" stroke-width="2"/>`;if(W>=520)s+=`<text x="${pl-6}" y="${Y(tp2)+4}" text-anchor="end" font-size="12" fill="var(--gold)">${fp(tp2)}</text>`}
+  s+=`<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>`;
+  const lx=X(ys.length-1),ly=Y(ys.at(-1));s+=`<circle cx="${lx}" cy="${ly}" r="5" fill="var(--brick)"/>`;
+  const d0=new Date(m.weekly[0][0]),d1=new Date(m.weekly.at(-1)[0]),f=d=>d.toLocaleDateString("nl-NL",{month:"short",year:"2-digit"});
+  s+=`<text x="${pl}" y="${H-6}" font-size="12" fill="var(--mute)">${f(d0)}</text><text x="${W-pr}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mute)">${f(d1)}</text>`;
+  chart.innerHTML=s;
+}
+const ro=new ResizeObserver(drawChart);ro.observe(chart);
+
+// ---------- meldingen vanuit tab
+function loadSettings(){$("ntfy").value=store.get("ntfy","");$("hook").value=store.get("hook","");$("tabalerts").checked=store.get("tabalerts",false);$("browsernotif").checked=store.get("browsernotif",false)}
+async function send(title,body){
+  const t=store.get("ntfy",""),h=store.get("hook","");const out=[];
+  if(t)try{await fetch("https://ntfy.sh",{method:"POST",body:JSON.stringify({topic:t,title,message:body,priority:4})});out.push("ntfy")}catch(e){}
+  if(h)try{await fetch(h,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:"DipStacker",embeds:[{title,description:body,color:3066993}]})});out.push("Discord")}catch(e){}
+  return out;
+}
+$("save").onclick=async()=>{store.set("ntfy",$("ntfy").value.trim());store.set("hook",$("hook").value.trim());store.set("tabalerts",$("tabalerts").checked);store.set("browsernotif",$("browsernotif").checked);
+  if($("browsernotif").checked&&"Notification"in window&&Notification.permission==="default"){try{await Notification.requestPermission()}catch(e){}}
+  $("setmsg").textContent="Opgeslagen in deze browser."};
+$("test").onclick=async()=>{$("save").onclick();const o=await send("✅ DipStacker test","Als je dit ziet werken je alerts.");$("setmsg").textContent=o.length?`Verstuurd via ${o.join(" en ")}.`:"Vul eerst een topic of webhook in."};
+let prevHits=store.get("hits",{});
+function checkAlerts(){
+  const now={};
+  for(const c of cfg.coins){const m=data[c.name];if(!m)continue;const v=view(c,m);now[c.name]=v.hit.filter(Boolean).length+(v.tag[0]==="tp"?10:0);
+    const before=prevHits[c.name];if(before!=null&&now[c.name]>before){const title=`${v.tag[0]==="tp"?"💰":"🟢"} ${c.name}: ${v.tag[1]}`,body=`Prijs ${fp(m.price)} | ${pct(v.dd)} v. top\n${v.todo}`;
+      if(store.get("tabalerts",false))send(title,body);
+      if(store.get("browsernotif",false)&&"Notification"in window&&Notification.permission==="granted"){try{new Notification(title,{body})}catch(e){}}}}
+  prevHits=now;store.set("hits",now);
+}
+
+async function refresh(){
+  $("status").textContent="Verversen…";
+  const [f]=await Promise.all([getFng(),loadCfg()]);fng=f;
+  await Promise.all(cfg.coins.map(async c=>{try{data[c.name]=await analyze(c)}catch(e){if(!data[c.name])data[c.name]=null}}));
+  render();checkAlerts();
+  const ok=cfg.coins.filter(c=>data[c.name]).length;
+  $("status").textContent=ok?`Bijgewerkt ${new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})}`:"Koersen ophalen mislukt. Draai je dit als bestand of op GitHub Pages?";
+}
+$("bt").innerHTML=BT.map(r=>`<tr><td><b>${r[0]}</b></td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${r[3]}</td><td class="r num">${r[4]}</td></tr>`).join("");
+loadSettings();render();refresh();setInterval(refresh,60000);
+}
+</script>
+</body>
+</html>
