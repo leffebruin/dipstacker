@@ -1,0 +1,87 @@
+{
+  "coins": {
+    "BTC": {
+      "avg_usd": 48456.95,
+      "drawdown_pct": -50.0,
+      "ladder_active": true,
+      "last_alert": "2026-12-04T20:50:14.984530+00:00",
+      "last_crash_alert": "2026-12-04T20:50:14.984530+00:00",
+      "next_buy_usd": 43628.301,
+      "price_usd": 48456.95,
+      "strong_zone": [
+        "onder 200W SMA"
+      ],
+      "tp1_done": false,
+      "tp2_usd": 72685.425,
+      "tranches_filled": 2,
+      "tranches_total": 4
+    },
+    "ETH": {
+      "avg_usd": 1536.48,
+      "drawdown_pct": -54.2,
+      "ladder_active": true,
+      "last_alert": "2026-12-04T20:50:14.984530+00:00",
+      "last_crash_alert": null,
+      "next_buy_usd": 1341.968,
+      "price_usd": 1536.48,
+      "strong_zone": [
+        "onder 200W SMA",
+        "MVRV < 1"
+      ],
+      "tp1_done": false,
+      "tp2_usd": 2304.72,
+      "tranches_filled": 1,
+      "tranches_total": 4
+    },
+    "LINK": {
+      "avg_usd": null,
+      "drawdown_pct": -47.1,
+      "ladder_active": false,
+      "last_alert": null,
+      "last_crash_alert": null,
+      "next_buy_usd": 7.726,
+      "price_usd": 8.167,
+      "strong_zone": [
+        "onder 200W SMA"
+      ],
+      "tp1_done": false,
+      "tp2_usd": null,
+      "tranches_filled": 0,
+      "tranches_total": 4
+    },
+    "SOL": {
+      "avg_usd": 61.66,
+      "drawdown_pct": -58.0,
+      "ladder_active": true,
+      "last_alert": "2026-12-04T20:50:14.984530+00:00",
+      "last_crash_alert": null,
+      "next_buy_usd": 58.676,
+      "price_usd": 61.66,
+      "strong_zone": [
+        "onder 200W SMA"
+      ],
+      "tp1_done": false,
+      "tp2_usd": 92.49,
+      "tranches_filled": 1,
+      "tranches_total": 4
+    },
+    "XRP": {
+      "avg_usd": 0.7696,
+      "drawdown_pct": -67.2,
+      "ladder_active": true,
+      "last_alert": "2026-12-04T20:50:14.984530+00:00",
+      "last_crash_alert": null,
+      "next_buy_usd": 0.70434,
+      "price_usd": 0.7696,
+      "strong_zone": [
+        "onder 200W SMA"
+      ],
+      "tp1_done": false,
+      "tp2_usd": 1.1544,
+      "tranches_filled": 2,
+      "tranches_total": 4
+    }
+  },
+  "fear_greed": 6,
+  "updated": "2026-12-04T20:50:14.984530+00:00"
+}
