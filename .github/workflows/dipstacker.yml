@@ -36,6 +36,8 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           MODE="${{ github.event.inputs.mode }}"
@@ -43,8 +45,8 @@ jobs:
           git config user.name "dipstacker-bot"
           git config user.email "actions@users.noreply.github.com"
           save() {
-            if [ -n "$(git status --porcelain state.json signals.json)" ]; then
-              git add state.json signals.json
+            if [ -n "$(git status --porcelain state.json signals.json alerts_log.json)" ]; then
+              git add state.json signals.json alerts_log.json 2>/dev/null || git add state.json signals.json
               git commit -q -m "update state"
               git pull -q --rebase -X theirs origin main || git rebase --abort
               git push -q || echo "push mislukt, volgende keer opnieuw"
@@ -56,7 +58,7 @@ jobs:
           while [ "$(date +%s)" -lt "$END" ]; do
             python dipstacker.py || echo "run mislukt, ga door"
             # state altijd bewaren; signals (prijzen) elke 15 min
-            if [ -n "$(git status --porcelain state.json)" ] || [ $((i % 3)) -eq 0 ]; then save; else git checkout -q -- signals.json 2>/dev/null || true; fi
+            if [ -n "$(git status --porcelain state.json alerts_log.json)" ] || [ $((i % 3)) -eq 0 ]; then save; else git checkout -q -- signals.json 2>/dev/null || true; fi
             i=$((i + 1))
             sleep 300
           done
