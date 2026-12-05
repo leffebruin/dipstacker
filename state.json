@@ -30,40 +30,24 @@
         "tp1": false,
         "warned90": false
       },
-      "targets_hit": []
-    },
-    "LINK": {
+      "last_crash": "2026-12-05T02:39:08.499056+00:00",
       "targets_hit": []
     },
     "SOL": {
       "cycle": {
         "anchor": 146.69,
-        "coins": 4.257216996432047,
-        "cost": 262.5,
-        "filled": [
-          0
-        ],
-        "last_alert": "2026-12-04T20:50:14.984530+00:00",
-        "start": "2026-12-04T20:50:14.984530+00:00",
-        "tp1": false,
-        "warned90": false
-      },
-      "targets_hit": []
-    },
-    "XRP": {
-      "cycle": {
-        "anchor": 2.3478,
-        "coins": 227.3908523908524,
-        "cost": 175.0,
+        "coins": 12.377029338546805,
+        "cost": 712.5,
         "filled": [
           0,
           1
         ],
-        "last_alert": "2026-12-04T20:50:14.984530+00:00",
+        "last_alert": "2026-12-05T02:39:08.499056+00:00",
         "start": "2026-12-04T20:50:14.984530+00:00",
         "tp1": false,
         "warned90": false
       },
+      "last_crash": "2026-12-05T02:39:08.499056+00:00",
       "targets_hit": []
     }
   },
