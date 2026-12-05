@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <header class="band">
   <div class="top">
     <h1>DipStacker</h1>
-    <div class="status" id="status">Laden…</div>
+    <div><div class="status" id="status">Laden…</div><div class="status" id="health"></div></div>
   </div>
   <p class="verdict" id="verdict">Live koersen ophalen bij Binance…</p>
   <div class="stats" id="stats"></div>
@@ -63,6 +63,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .rung.done .lv{color:var(--buy);font-weight:700}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:14px}
 .meta span{color:var(--mute)}
+.real{font-size:14px;background:var(--bg);border-radius:8px;padding:8px 10px}
 .todo{font-weight:700;border-top:1px dashed var(--line);padding-top:10px;font-size:15px}
 </style>
 <section class="band" style="padding-top:0">
@@ -78,6 +79,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .hel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:8px}
 .hel h2{font-size:22px}
 </style>
+<section class="band" style="padding-top:0">
+  <div class="hel"><h2>Laatste alerts</h2><div id="alog" class="mute">Nog geen alerts gelogd.</div></div>
+</section>
 <section class="band" style="padding-top:0">
   <div class="hel" id="helium"></div>
 </section>
@@ -97,7 +101,7 @@ td.r,th.r{text-align:right}
     <ol class="rules">
       <li><b>Kopen in 4 sporten</b> vanaf de 52-weken top. Alts −50/−60/−70/−80%, BTC −35/−45/−55/−65%. Sporten 15/20/25/40% van je coin-budget: diep kopen weegt het zwaarst.</li>
       <li><b>TP1</b>: 50% verkopen zodra een weekclose boven de 30W SMA (~200D) sluit én je ≥ +20% staat.</li>
-      <li><b>TP2</b>: rest verkopen op +50% boven je gemiddelde prijs. Daarna start de ladder opnieuw.</li>
+      <li><b>TP2</b>: op +50% de helft van de rest verkopen. Het laatste deel loopt door met een <b>trailing stop</b>: verkopen als een weekclose 25% onder de hoogste weekclose komt. (Backtest: 62/62 cycli winst, mediaan +45%, gemiddeld +106%.)</li>
       <li><b>🔥 Sterke zone</b>: onder de 200W SMA of MVRV &lt; 1. Bij BTC stond je daarna een jaar later bijna altijd in de plus.</li>
     </ol>
     <p class="mute" style="font-size:14px">Eerlijk risico: coins die naar 0 gingen (LUNA, FTT) zitten niet in de backtest. In 2018 en 2022 duurde een cyclus 1,5–2 jaar met −40% tot −83% tussentijds. Geen financieel advies.</p>
@@ -158,6 +162,7 @@ function rsi(c,n=14){if(c.length<n+1)return null;let g=0,l=0;for(let i=1;i<=n;i+
   for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l===0?100:100-100/(1+g/l)}
 const store={get(k,d){try{const v=localStorage.getItem("ds_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ds_"+k,JSON.stringify(v))}catch(e){}}};
 
+let sig=null, alog=[];
 let cfg=DEFAULT, botState=null, data={}, sel=store.get("sel","SOL"), fng=[null,null];
 
 async function ohlc(sym,iv,lim){let err;for(const h of HOSTS){try{const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);if(!r.ok)throw new Error(r.status);return (await r.json()).map(k=>[+k[0],+k[1],+k[2],+k[3],+k[4]])}catch(e){err=e}}throw err}
@@ -175,6 +180,11 @@ async function getHelium(){
     hel={wallet:w,spots:(j.hotspots||[]).map(h=>({name:h.name,active:h.hotspot_infos?.iot?.is_active,city:h.hotspot_infos?.iot?.city})),bal,eur}}
   catch(e){hel={err:true,wallet:w}}
 }
+function renderLog(){
+  const el=$("alog");if(!el||!alog.length)return;
+  el.classList.remove("mute");
+  el.innerHTML=alog.slice(-15).reverse().map(a=>`<div style="display:grid;grid-template-columns:7.5em 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="mute num" style="font-size:13px">${new Date(a.t).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span><b>${esc(a.text)}</b><br><span class="mute" style="font-size:14px">${esc(a.info||"")}</span></span></div>`).join("");
+}
 function renderHelium(){
   const el=$("helium");if(!el)return;
   if(!hel||hel.none){el.innerHTML=`<h2>📡 Helium</h2><p class="mute" style="margin:0">Vul in de instellingen hieronder je Solana-walletadres in (publiek adres, geen seed). Dan zie je hier je hotspot(s), of ze actief zijn en je HNT-saldo.</p>`;return}
@@ -188,6 +198,8 @@ function renderHelium(){
 async function loadCfg(){
   try{const r=await fetch("config.yaml",{cache:"no-store"});if(r.ok&&window.jsyaml)cfg=jsyaml.load(await r.text())}catch(e){}
   try{const r=await fetch("state.json",{cache:"no-store"});if(r.ok)botState=await r.json()}catch(e){}
+  try{const r=await fetch("signals.json",{cache:"no-store"});if(r.ok)sig=await r.json()}catch(e){}
+  try{const r=await fetch("alerts_log.json",{cache:"no-store"});if(r.ok)alog=await r.json()}catch(e){}
 }
 async function analyze(c){
   const [d,h4,w]=await Promise.all([klines(c.symbol,"1d",400),klines(c.symbol,"4h",200),ohlc(c.symbol,"1w",260)]);
@@ -224,6 +236,7 @@ function card(c){
     <div class="meta"><div><span>24u</span> <b class="num">${m.chg24==null?"?":pct(m.chg24)}</b></div><div><span>RSI D / 4h</span> <b class="num">${m.rsi?.toFixed(0)} / ${m.rsi4?.toFixed(0)}</b></div>
       <div><span>200W SMA</span> <b class="num">${fp(m.sma200w)}</b></div><div><span>${m.mvrv!=null?"MVRV":"52w-top"}</span> <b class="num">${m.mvrv!=null?m.mvrv.toFixed(2):fp(v.anchor)}</b></div>
       ${v.avg?`<div><span>Gem. / resultaat</span> <b class="num">${fp(v.avg)} ${pct(v.gain)}</b></div><div><span>TP2</span> <b class="num">${fp(v.avg*(1+cfg.exit.tp2_gain))}</b></div>`:""}</div>
+    ${(()=>{const r=sig?.coins?.[c.name]?.real;return r?`<div class="real"><b>Jouw positie</b> <span class="num">€${r.eur_in.toLocaleString("nl-NL")} in · gem. €${r.avg_eur.toLocaleString("nl-NL",{maximumFractionDigits:2})} · nu €${r.value_eur.toLocaleString("nl-NL",{maximumFractionDigits:0})}</span> <b class="num" style="color:${r.pnl_pct>=0?"var(--buy)":"var(--brick)"}">${r.pnl_pct>=0?"+":""}${r.pnl_pct}%</b></div>`:""})()}
     <div class="todo">${esc(v.todo)}</div></article>`;
 }
 function render(){
@@ -237,10 +250,13 @@ function render(){
   $("verdict").textContent=vd;
   const b=loaded.find(c=>c.name==="BTC");
   $("stats").innerHTML=[[fng[0]??"?","Fear & Greed"+(fng[1]?` · ${esc(fng[1])}`:""),"fg"],b?[fp(data.BTC.price),"BTC"]:null,
-    [cfg.currency+Number(cfg.total_budget).toLocaleString("nl-NL"),"dip-budget"],[botState?"actief":"niet gevonden","GitHub Actions-status"]].filter(Boolean)
+    [cfg.currency+Number(cfg.total_budget).toLocaleString("nl-NL"),"dip-budget"],[sig?.coins?(Object.values(sig.coins).reduce((a,c)=>a+(c.real?.eur_in||0),0)?"€"+Math.round(Object.values(sig.coins).reduce((a,c)=>a+(c.real?.value_eur||0),0)).toLocaleString("nl-NL"):"–"):"–","jouw crypto nu"]].filter(Boolean)
     .map(s=>`<div class="stat ${s[2]||""}"><b class="num">${s[0]}</b><span>${s[1]}</span></div>`).join("");
   $("posnote").textContent=botState?"Posities komen uit state.json van de GitHub Actions-bot (papieren positie: gekocht op het alert-moment).":"Geen bot-state gevonden: posities zijn berekend alsof je op elke geraakte sport kocht.";
-  drawCharts();renderHelium();
+  drawCharts();renderHelium();renderLog();
+  if(sig?.updated){const age=(Date.now()-new Date(sig.updated))/60000;const el=$("health");
+    el.textContent=age>45?`⚠️ De bot heeft sinds ${new Date(sig.updated).toLocaleString("nl-NL",{weekday:"short",hour:"2-digit",minute:"2-digit"})} niet meer gedraaid`:`✓ Bot actief (laatste check ${Math.round(age)} min geleden)`;
+    el.style.color=age>45?"var(--brick)":"var(--buy)"}
 }
 function drawCharts(){for(const svg of document.querySelectorAll("svg[data-chart]"))drawOne(svg)}
 function drawOne(chart){

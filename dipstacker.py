@@ -375,6 +375,114 @@ def why_buy_short(name, m, fng, strong, cfg):
     return " · ".join(r) or "ladder-niveau geraakt"
 
 
+# ============================================================================ echte aankopen, paper, funding
+CTX = {"eurusd": 1.08, "dry": False, "funding": {}}
+BUYS_FILE = ROOT / "aankopen.csv"
+ALPACA = "https://paper-api.alpaca.markets"
+
+
+def sell_part(cyc, pct):
+    cyc["coins"] *= 1 - pct / 100
+    cyc["cost"] *= 1 - pct / 100
+
+
+def get_eurusd():
+    try:
+        return get_klines("EURUSDT", "1h", 2)[-1][1]
+    except Exception:
+        return CTX["eurusd"]
+
+
+def real_positions():
+    """aankopen.csv: datum,coin,actie,eur,prijs_eur  (actie = koop of verkoop; prijs in euro per coin)."""
+    out = {}
+    if not BUYS_FILE.exists():
+        return out
+    import csv
+    for r in csv.DictReader(BUYS_FILE.open()):
+        try:
+            c, eur, pr = r["coin"].strip().upper(), float(r["eur"]), float(r["prijs_eur"])
+        except (KeyError, ValueError, AttributeError):
+            continue
+        p = out.setdefault(c, {"coins": 0.0, "cost": 0.0, "n": 0})
+        if r.get("actie", "koop").strip().lower().startswith("verk"):
+            q = eur / pr
+            frac = min(1.0, q / p["coins"]) if p["coins"] else 0
+            p["cost"] *= 1 - frac
+            p["coins"] -= q
+        else:
+            p["coins"] += eur / pr
+            p["cost"] += eur
+            p["n"] += 1
+    return out
+
+
+def real_line(name, m, cur="€"):
+    p = CTX.get("real", {}).get(name)
+    if not p or p["coins"] <= 0:
+        return None
+    px = m["price"] / CTX["eurusd"]
+    val = p["coins"] * px
+    avg = p["cost"] / p["coins"]
+    return f"jij: {cur}{p['cost']:,.0f} in, gem. {cur}{avg:,.2f}, nu {cur}{val:,.0f} ({(val / p['cost'] - 1) * 100:+.0f}%)"
+
+
+def paper(coin, action, value):
+    """Zelfde ladder met nep-geld op Alpaca paper (alleen als ALPACA_KEY_ID/SECRET zijn ingesteld)."""
+    kid, sec = os.getenv("ALPACA_KEY_ID"), os.getenv("ALPACA_SECRET_KEY")
+    if not kid or not sec or CTX["dry"]:
+        return
+    h = {"APCA-API-KEY-ID": kid, "APCA-API-SECRET-KEY": sec}
+    sym = coin.get("name", coin["symbol"].replace("USDT", ""))
+    try:
+        if action == "buy":
+            usd = round(value * CTX["eurusd"], 2)
+            requests.post(f"{ALPACA}/v2/orders", headers=h, timeout=15,
+                          json={"symbol": f"{sym}/USD", "notional": str(usd), "side": "buy",
+                                "type": "market", "time_in_force": "gtc"}).raise_for_status()
+        else:
+            requests.delete(f"{ALPACA}/v2/positions/{sym}USD", headers=h, timeout=15,
+                            params={"percentage": str(value)}).raise_for_status()
+        print(f"[paper] {action} {sym} {value}")
+    except Exception as e:
+        print(f"[warn] paper {sym}: {e}")
+
+
+def paper_positions():
+    kid, sec = os.getenv("ALPACA_KEY_ID"), os.getenv("ALPACA_SECRET_KEY")
+    if not kid or not sec:
+        return None
+    try:
+        r = requests.get(f"{ALPACA}/v2/positions", headers={"APCA-API-KEY-ID": kid, "APCA-API-SECRET-KEY": sec}, timeout=15)
+        r.raise_for_status()
+        return [x for x in r.json() if x.get("asset_class") == "crypto"]
+    except Exception as e:
+        print(f"[warn] paper posities: {e}")
+        return None
+
+
+def get_funding():
+    """Funding rates (per uur) van Hyperliquid perps -> % per jaar. Info, niet gebacktest."""
+    try:
+        r = requests.post("https://api.hyperliquid.xyz/info", json={"type": "metaAndAssetCtxs"}, headers=UA, timeout=15)
+        meta, ctxs = r.json()
+        return {u["name"]: float(c["funding"]) * 24 * 365 * 100 for u, c in zip(meta["universe"], ctxs)}
+    except Exception as e:
+        print(f"[warn] funding: {e}")
+        return {}
+
+
+def funding_txt(name):
+    f = CTX["funding"].get(name)
+    if f is None:
+        return None
+    if f < -10:
+        return f"funding {f:+.0f}%/jr: shorts betalen, veel paniek-shorts (vaak rond bodems, niet gebacktest)"
+    if f > 30:
+        return f"funding {f:+.0f}%/jr: veel hefboom-longs, oververhit"
+    return None
+
+
 # ============================================================================ kern
 def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
     name = coin.get("name", coin["symbol"])
@@ -402,6 +510,7 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
                 cyc["coins"] += amt / price
                 cyc["cost"] += amt
                 cyc["filled"].append(i)
+            paper(coin, "buy", eur)
             nxt = [t for i, t in enumerate(ladder) if i not in cyc["filled"]]
             strong = strong_zone(m)
             info = f"{fp(price)} · {dd * 100:.0f}% v. top · gem. {fp(cyc['cost'] / cyc['coins'])}"
@@ -417,20 +526,35 @@ def process_coin(coin, cfg, cs, m, fng, dry, now_iso):
         if cyc["coins"] > 0:
             avg = cyc["cost"] / cyc["coins"]
             gain = price / avg - 1
-            reclaim = m["sma30w"] is not None and m["week_close"] is not None and m["week_close"] > m["sma30w"]
-            if not cyc["tp1"] and reclaim and gain >= ex["tp1_min_gain"]:
+            wc = m["week_close"]
+            reclaim = m["sma30w"] is not None and wc is not None and wc > m["sma30w"]
+            tp2_price = avg * (1 + ex["tp2_gain"])
+            if not cyc["tp1"] and ((reclaim and gain >= ex["tp1_min_gain"]) or gain >= ex["tp2_gain"]):
                 pct = ex["tp1_sell_pct"]
-                cyc["coins"] *= 1 - pct / 100
-                cyc["cost"] *= 1 - pct / 100
-                cyc["tp1"] = True
+                sell_part(cyc, pct)
+                cyc["tp1"], cyc["peak"] = True, wc
+                paper(coin, "sell", pct)
                 event(name, "tp1", "💰", f"{name}: verkoop {pct}% (TP1)",
-                      f"{fp(price)} · {gain * 100:+.0f}% op gem. {fp(avg)} · rest bij {fp(avg * (1 + ex['tp2_gain']))}",
-                      "Weekclose weer boven 30W SMA (~200D): herstel bevestigd. Winst vastzetten, rest laten lopen.", prio=4)
-            elif gain >= ex["tp2_gain"]:
-                event(name, "tp2", "💰", f"{name}: verkoop de rest (TP2)",
+                      f"{fp(price)} · {gain * 100:+.0f}% op gem. {fp(avg)} · daarna {ex['tp2_sell_pct']}% van de rest bij {fp(tp2_price)}",
+                      "Herstel bevestigd (weekclose boven 30W SMA). Winst vastzetten, rest laten lopen.", prio=4)
+            elif cyc["tp1"] and not cyc.get("tp2") and gain >= ex["tp2_gain"]:
+                pct = ex["tp2_sell_pct"]
+                sell_part(cyc, pct)
+                cyc["tp2"] = True
+                paper(coin, "sell", pct)
+                event(name, "tp2", "💰", f"{name}: verkoop {pct}% van de rest (TP2)",
                       f"{fp(price)} · {gain * 100:+.0f}% op gem. {fp(avg)}",
-                      "Swing-doel gehaald; zo sloot elke backtest-cyclus. Ladder reset voor de volgende dip.", prio=4)
-                cs["cycle"] = None
+                      f"+50% gehaald. Het laatste deel loopt door met een trailing stop: verkopen als een weekclose "
+                      f"{ex['trail_pct']}% onder de hoogste weekclose komt.", prio=4)
+            elif cyc["tp1"] and wc:
+                cyc["peak"] = max(cyc.get("peak") or wc, wc)
+                stop = cyc["peak"] * (1 - ex["trail_pct"] / 100)
+                if wc <= stop:
+                    paper(coin, "sell", 100)
+                    event(name, "stop", "💰", f"{name}: verkoop de rest (trailing stop)",
+                          f"weekclose {fp(wc)} · {ex['trail_pct']}% onder top {fp(cyc['peak'])} · {gain * 100:+.0f}% op gem.",
+                          "De rally is voorbij. Cyclus klaar; de ladder wacht op de volgende dip.", prio=4)
+                    cs["cycle"] = None
 
     hits = cs.setdefault("targets_hit", [])
     for target in coin.get("price_alerts_below", []):
@@ -454,13 +578,17 @@ def status_line(coin, cfg, cs, m):
     cyc = cs.get("cycle")
     if not cyc:
         anchor = coin.get("anchor_price") or m["top365"]
-        return (f"**{name}** {fp(m['price'])} · {(m['price'] / anchor - 1) * 100:.0f}% · "
-                f"eerste koop bij {fp(anchor * (1 + ladder[0]['dd']))}")
+        s = (f"**{name}** {fp(m['price'])} · {(m['price'] / anchor - 1) * 100:.0f}% · "
+             f"eerste koop bij {fp(anchor * (1 + ladder[0]['dd']))}")
+        extra = [x for x in (real_line(name, m, cfg.get("currency", "€")), funding_txt(name)) if x]
+        return s + "".join(f"\n   ↳ {x}" for x in extra)
     avg = cyc["cost"] / cyc["coins"] if cyc["coins"] else None
     nxt = [t for i, t in enumerate(ladder) if i not in cyc["filled"]]
-    s = (f"**{name}** {fp(m['price'])} · {len(cyc['filled'])}/{len(ladder)} gekocht · "
+    s = (f"**{name}** {fp(m['price'])} · plan {len(cyc['filled'])}/{len(ladder)} · "
          f"gem. {fp(avg)} ({(m['price'] / avg - 1) * 100:+.0f}%)")
-    return s + (f" · volgende {fp(cyc['anchor'] * (1 + nxt[0]['dd']))}" if nxt else "")
+    s += f" · volgende {fp(cyc['anchor'] * (1 + nxt[0]['dd']))}" if nxt else ""
+    extra = [x for x in (real_line(name, m, cfg.get("currency", "€")), funding_txt(name)) if x]
+    return s + "".join(f"\n   ↳ {x}" for x in extra)
 
 
 def flush(cfg, results, fng, dry, summary, helium=None):
@@ -490,12 +618,56 @@ def flush(cfg, results, fng, dry, summary, helium=None):
     if summary and helium:
         stand += [""] + helium_lines(helium, cfg.get("currency", "€"))
     body = "\n\n".join(parts + ["\n".join(stand)])
+    if evs and not dry:
+        log_alerts(evs)
     prio = max([e["prio"] for e in evs], default=2)
     notify(title, body, priority=prio, tags=["chart_with_downwards_trend"], color=0x2ECC71 if evs else 0x95A5A6,
            dry=dry, image=overview_chart(results, cfg))
 
 
 SIGNALS_FILE = ROOT / "signals.json"
+ALERTS_FILE = ROOT / "alerts_log.json"
+
+
+def log_alerts(evs):
+    try:
+        log = json.loads(ALERTS_FILE.read_text()) if ALERTS_FILE.exists() else []
+    except Exception:
+        log = []
+    now = datetime.now(timezone.utc).isoformat()
+    log += [{"t": now, "coin": e["coin"], "kind": e["kind"], "text": f"{e['emoji']} {e['head']}", "info": e["info"]} for e in evs]
+    ALERTS_FILE.write_text(json.dumps(log[-200:], indent=1, ensure_ascii=False))
+
+
+def weekly_report(cfg, state, results, fng, dry):
+    """Zaterdag: per coin plan vs echte positie vs alles-in-één-keer en DCA."""
+    cur = cfg.get("currency", "€")
+    lines = [f"F&G {fng[0]} ({fng[1]})" if fng[0] is not None else ""]
+    for name, (coin, cs, m) in results.items():
+        cyc = cs.get("cycle")
+        lines.append(f"**{name}** {fp(m['price'])}")
+        if cyc and cyc["coins"]:
+            avg = cyc["cost"] / cyc["coins"]
+            start = datetime.fromisoformat(cyc["start"])
+            wk = [k for k in m["weekly"] if datetime.fromtimestamp(k[0] / 1000, timezone.utc) >= start] or m["weekly"][-1:]
+            lump = wk[0][1]
+            dca = len(wk) / sum(1 / k[4] for k in wk)
+            lines.append(f"   ladder: {len(cyc['filled'])} delen, gem. {fp(avg)} ({(m['price'] / avg - 1) * 100:+.0f}%)"
+                         f" · alles in 1x: {(m['price'] / lump - 1) * 100:+.0f}% · wekelijks DCA: {(m['price'] / dca - 1) * 100:+.0f}%")
+        else:
+            lines.append("   geen actieve ladder")
+        r = real_line(name, m, cur)
+        if r:
+            lines.append(f"   {r}")
+        f = CTX["funding"].get(name)
+        if f is not None:
+            lines.append(f"   funding {f:+.0f}%/jr")
+    pp = paper_positions()
+    if pp:
+        lines += ["", "**Paper trading (Alpaca)**"] + [
+            f"{x['symbol']}: ${float(x['market_value']):,.0f} ({float(x['unrealized_plpc']) * 100:+.0f}%)" for x in pp]
+    notify("📅 DipStacker weekrapport", "\n".join(l for l in lines if l is not None), priority=2,
+           tags=["calendar"], color=0x3498DB, dry=dry, image=overview_chart(results, cfg))
 
 
 def write_signals(cfg, state, results, fng, now_iso):
@@ -521,7 +693,14 @@ def write_signals(cfg, state, results, fng, now_iso):
             "last_alert": cyc.get("last_alert") if cyc else None,
             "last_crash_alert": cs.get("last_crash"),
             "strong_zone": strong_zone(m),
+            "funding_pct_year": round(CTX["funding"].get(name), 1) if CTX["funding"].get(name) is not None else None,
         }
+        rp = CTX.get("real", {}).get(name)
+        if rp and rp["coins"] > 0:
+            val = rp["coins"] * m["price"] / CTX["eurusd"]
+            out["coins"][name]["real"] = {"eur_in": round(rp["cost"], 2), "avg_eur": round(rp["cost"] / rp["coins"], 4),
+                                          "value_eur": round(val, 2), "pnl_pct": round((val / rp["cost"] - 1) * 100, 1),
+                                          "buys": rp["n"]}
     SIGNALS_FILE.write_text(json.dumps(out, indent=2, sort_keys=True))
 
 
@@ -529,6 +708,7 @@ def run_once(cfg, state, dry=False, force_summary=False):
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
     fng = get_fear_greed()
+    CTX.update(dry=dry, eurusd=get_eurusd(), real=real_positions(), funding=get_funding())
     results, fails = {}, 0
     names = {c.get("name", c["symbol"]) for c in cfg["coins"]}
     for k in [k for k in state["coins"] if k not in names]:
@@ -557,6 +737,10 @@ def run_once(cfg, state, dry=False, force_summary=False):
         flush(cfg, results, fng, dry, summary, helium)
     if summary and not force_summary:
         state["last_summary"] = today
+    wk = now.strftime("%G-W%V")
+    if results and now.weekday() == 5 and now.hour >= 8 and state.get("last_week") != wk:
+        weekly_report(cfg, state, results, fng, dry)
+        state["last_week"] = wk
     return fails == len(cfg["coins"])
 
 

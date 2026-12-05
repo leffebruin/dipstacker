@@ -21,7 +21,10 @@ ladders:
 exit:
   tp1_min_gain: 0.20   # TP1: weekclose boven 30W SMA (~200D) EN minstens +20% op gem. prijs
   tp1_sell_pct: 50     #      dan 50% verkopen
-  tp2_gain: 0.50       # TP2: rest verkopen op +50% op gem. prijs
+  tp2_gain: 0.50       # TP2: op +50% op gem. prijs ...
+  tp2_sell_pct: 50     #      ... de helft van wat er nog over is verkopen
+  trail_pct: 25        # rest: verkopen als een weekclose 25% onder de hoogste weekclose sinds TP1 komt
+                       # (backtest hybride: 62/62 cycli winst, mediaan +45%, gemiddeld +106%)
 
 crash_pct_24h: 10          # 🚨 alert bij >10% daling in 24u (per coin aan te passen)
 daily_summary_hour_utc: 7  # dagoverzicht rond 08:00 NL-tijd (null = uit)
