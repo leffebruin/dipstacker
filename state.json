@@ -14,7 +14,7 @@
         "tp1": false,
         "warned90": false
       },
-      "last_crash": "2026-12-04T20:50:14.984530+00:00",
+      "last_crash": "2026-12-05T11:09:53.271338+00:00",
       "targets_hit": []
     },
     "ETH": {
@@ -51,5 +51,5 @@
       "targets_hit": []
     }
   },
-  "last_summary": "2026-12-04"
+  "last_summary": "2026-12-05"
 }
