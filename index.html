@@ -48,6 +48,16 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 </header>
 
 <style>
+.actions{display:grid;gap:10px;margin-top:4px}
+.arow{display:grid;grid-template-columns:5em 1fr;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.arow b{font-size:16px}
+</style>
+<section class="band" style="padding-top:0;padding-bottom:0">
+  <h2 style="font-size:22px">Wat moet ik nu doen?</h2>
+  <div class="actions" id="actions"><p class="mute">Laden…</p></div>
+</section>
+
+<style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .card.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
@@ -72,6 +82,16 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
   <p class="mute" style="font-size:13px;margin:6px 0 0" id="posnote"></p>
 </section>
 
+<section class="band" style="padding-top:0">
+  <h2 style="font-size:22px">Jouw orders: waar zet je wat</h2>
+  <p class="mute" style="font-size:14px;margin:6px 0 14px">Dit zijn geen geplaatste orders — DipStacker kan dat niet voor je doen. Het zijn de prijzen die je zelf als limit-order kunt zetten (of op kunt letten), volgens de strategie hieronder.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Coin</th><th>Koop-limits (nog open)</th><th>TP1 (50% verkopen)</th><th>TP2 (helft van de rest)</th><th>Trailing stop (laatste deel)</th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table></div>
+  <p class="mute" style="font-size:13px;margin-top:10px">Bewust <b>geen vaste stop-loss</b> bij het kopen — daar is de ladder voor; dieper is juist de bedoeling. Wel een waarschuwing als een coin &gt;90% onder je gemiddelde zakt (zie "Wat moet ik nu doen").</p>
+</section>
+
 <style>
 .mini{position:relative;height:190px;margin:2px -4px}.mini>svg{position:absolute;inset:0;width:100%;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:12px 0 0}
@@ -84,6 +104,22 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 </section>
 <section class="band" style="padding-top:0">
   <div class="hel" id="helium"></div>
+</section>
+
+<style>
+.ins{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px}
+.ins h3{font-size:17px;margin:0}
+.insgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.ins .meta span{color:var(--mute)}
+.explain{display:grid;gap:10px;margin-top:6px}
+.explain summary{font-weight:700;cursor:pointer;padding:4px 0}
+.explain p{margin:8px 0 0;font-size:14px}
+</style>
+<section class="band" style="padding-top:0">
+  <h2 style="font-size:22px">Wat doen de grote spelers nu?</h2>
+  <p class="mute" style="font-size:14px;margin:6px 0 14px">Gratis en live, per coin: wat futures-traders doen (long/short, funding, open interest) en hoe houders er gemiddeld voor staan (MVRV). Puur informatief — dit verandert niets aan de koop/verkoopregels hierboven.</p>
+  <div class="insgrid" id="insiders"><p class="mute">Laden…</p></div>
+  <p class="mute" style="font-size:13px;margin-top:12px">Voor ETF-instroom en walvisbewegingen bestaat geen gratis live-bron met een opensource API; die zie je bij (betaalde) diensten als <a href="https://sosovalue.com" target="_blank" rel="noopener">SoSoValue</a> (ETF-flows), <a href="https://www.coinglass.com" target="_blank" rel="noopener">Coinglass</a> (liquidaties, long/short) of <a href="https://cryptoquant.com" target="_blank" rel="noopener">CryptoQuant</a> (on-chain/whale-data).</p>
 </section>
 
 <style>
@@ -105,6 +141,11 @@ td.r,th.r{text-align:right}
       <li><b>🔥 Sterke zone</b>: onder de 200W SMA of MVRV &lt; 1. Bij BTC stond je daarna een jaar later bijna altijd in de plus.</li>
     </ol>
     <p class="mute" style="font-size:14px">Eerlijk risico: coins die naar 0 gingen (LUNA, FTT) zitten niet in de backtest. In 2018 en 2022 duurde een cyclus 1,5–2 jaar met −40% tot −83% tussentijds. Geen financieel advies.</p>
+    <div class="explain">
+      <details><summary>Wat betekent de Fear &amp; Greed Index?</summary><p>Een getal 0–100 op basis van volatiliteit, volume, social media, dominantie en trends. 0–25 = extreme angst (mensen paniekverkopen), 75–100 = extreme hebzucht (mensen kopen uit FOMO). Historisch waren de beste instapmomenten vaak bij extreme angst, en was extreme hebzucht een moment om juist voorzichtig te zijn — geen garantie, wel een nuttig contrair signaal naast de ladder.</p></details>
+      <details><summary>Wat zijn MVRV en de 200-weken SMA?</summary><p><b>MVRV</b> (market value / realized value) vergelijkt de huidige koers met de gemiddelde prijs waarop alle munten voor het laatst zijn verplaatst. Onder 1 betekent: de gemiddelde houder staat op papier verlies — historisch een bodemzone. <b>200W SMA</b> is het gemiddelde van de weekslotkoers over de laatste 200 weken (~4 jaar): een hele trage trendlijn. Onder deze lijn zakken is bij Bitcoin in elke cyclus tot nu toe een uitzonderlijk goed instapmoment gebleken (geen garantie voor de toekomst).</p></details>
+      <details><summary>De strategie in 5 regels</summary><p>1) Koop in 4 vooraf bepaalde sporten terwijl de prijs verder daalt vanaf de top. 2) Hoe dieper de dip, hoe groter het bedrag dat je daar inzet. 3) Verkoop de helft zodra je flink in winst staat én de trend weer omhoog wijst. 4) Verkoop de helft van de rest bij een vastgestelde winst. 5) Laat het laatste stuk meelopen met een trailing stop, zodat je een deel van een verdere stijging meepakt maar niet alles teruggeeft.</p></details>
+    </div>
   </div>
   <div>
     <h2 style="font-size:28px">Backtest (weekdata)</h2>
@@ -222,7 +263,7 @@ function view(c,m){
   else if(gain!=null&&!cyc?.tp1&&m.weekClose>m.sma30w&&gain>=cfg.exit.tp1_min_gain){todo=`Verkoop ${cfg.exit.tp1_sell_pct}%: weekclose boven 30W SMA en ${pct(gain)}`;tag=["tp","TP1"]}
   else if(hit.some(Boolean)){const n=hit.filter(Boolean).length;todo=`${n}/${lad.length} sporten geraakt, ${cfg.currency}${Math.round(cost).toLocaleString("nl-NL")} van ${cfg.currency}${Math.round(budget).toLocaleString("nl-NL")} ingezet`+(nxt>=0?`. Volgende koop bij ${fp(anchor*(1+lad[nxt].dd))}`:". Ladder vol, wachten op herstel");tag=["go","Kopen"]}
   else{todo=`Nog geen dip. Eerste koop bij ${fp(anchor*(1+lad[0].dd))}`;tag=["","Wachten"]}
-  return {lad,budget,anchor,dd,hit,avg,gain,strong,todo,tag,cyc};
+  return {lad,budget,anchor,dd,hit,avg,gain,strong,todo,tag,cyc,coins};
 }
 function card(c){
   const m=data[c.name];if(!m)return `<article class="card"><div class="ch"><h2>${esc(c.name)}</h2><span class="mute">${m===null?"geen data":"laden…"}</span></div></article>`;
@@ -239,6 +280,76 @@ function card(c){
     ${(()=>{const r=sig?.coins?.[c.name]?.real;return r?`<div class="real"><b>Jouw positie</b> <span class="num">€${r.eur_in.toLocaleString("nl-NL")} in · gem. €${r.avg_eur.toLocaleString("nl-NL",{maximumFractionDigits:2})} · nu €${r.value_eur.toLocaleString("nl-NL",{maximumFractionDigits:0})}</span> <b class="num" style="color:${r.pnl_pct>=0?"var(--buy)":"var(--brick)"}">${r.pnl_pct>=0?"+":""}${r.pnl_pct}%</b></div>`:""})()}
     <div class="todo">${esc(v.todo)}</div></article>`;
 }
+function actionText(c,m,v){
+  const name=c.name;
+  if(v.gain!=null&&v.gain>=cfg.exit.tp2_gain)
+    return `<b>Verkopen.</b> Je staat ${pct(v.gain)} op gem. ${fp(v.avg)} — verkoop de rest (TP2-niveau bereikt).`;
+  if(v.gain!=null&&!v.cyc?.tp1&&m.weekClose>m.sma30w&&v.gain>=cfg.exit.tp1_min_gain)
+    return `<b>Verkopen.</b> Je staat ${pct(v.gain)}, weekclose boven de 30W SMA — verkoop ${cfg.exit.tp1_sell_pct}% (TP1).`;
+  if(v.coins>0){
+    const tp1p=v.avg*(1+cfg.exit.tp1_min_gain);
+    const nxt=v.lad.findIndex((t,i)=>!v.hit[i]);
+    const buy=nxt>=0?`Volgende koop bij ${fp(v.anchor*(1+v.lad[nxt].dd))}.`:"Ladder helemaal vol.";
+    const sell=`Verkoopmelding pas boven ${fp(tp1p)} én weekslot boven de 30W SMA (nu ${m.sma30w?fp(m.sma30w):"?"}).`;
+    const crash=v.gain<=-0.9?` ⚠️ Je staat ${pct(v.gain)} — dieper dan −90%, check of dit nog bij het plan past.`:"";
+    return `<b>Niets doen.</b> Je staat ${pct(v.gain)}. ${buy} ${sell}${crash}`;
+  }
+  if(v.hit.some(Boolean))
+    return `<b>Kopen.</b> ${v.todo}`;
+  return `<b>Niets doen.</b> Eerste koop pas bij ${fp(v.anchor*(1+v.lad[0].dd))} (${pct(v.lad[0].dd)} onder de top).`;
+}
+function renderActions(){
+  const el=$("actions");if(!el)return;
+  const rows=cfg.coins.filter(c=>data[c.name]).map(c=>{const v=view(c,data[c.name]);return `<div class="arow"><b>${esc(c.name)}</b><span>${actionText(c,data[c.name],v)}</span></div>`});
+  el.innerHTML=rows.length?rows.join(""):"<p class=\"mute\">Koersen nog niet geladen.</p>";
+}
+function renderOrders(){
+  const el=$("orders");if(!el)return;
+  el.innerHTML=cfg.coins.filter(c=>data[c.name]).map(c=>{
+    const m=data[c.name],v=view(c,m);
+    const open=v.lad.filter((t,i)=>!v.hit[i]).map(t=>fp(v.anchor*(1+t.dd))+` (${(t.dd*100).toFixed(0)}%)`);
+    const koop=open.length?open.join(" · "):"<span class=\"mute\">ladder vol</span>";
+    const tp1=v.coins>0?`${pct(cfg.exit.tp1_min_gain)}+ én weekclose &gt; 30W SMA (nu ${m.sma30w?fp(m.sma30w):"?"}) → vanaf ${fp(v.avg*(1+cfg.exit.tp1_min_gain))}`:'<span class="mute">n.v.t., nog geen positie</span>';
+    const tp2=v.avg?fp(v.avg*(1+cfg.exit.tp2_gain)):'<span class="mute">n.v.t.</span>';
+    const peak=v.cyc?.peak;
+    const trail=v.cyc?.tp1?`actief: 25% onder hoogste weekslot sinds TP1${peak?` (nu ${fp(peak*0.75)})`:""}`:'<span class="mute">wordt actief zodra TP1 is geraakt</span>';
+    return `<tr><td><b>${esc(c.name)}</b></td><td>${koop}</td><td>${tp1}</td><td class="r num">${tp2}</td><td>${trail}</td></tr>`;
+  }).join("");
+}
+let insiders={};
+async function loadInsiders(){
+  await Promise.all(cfg.coins.map(async c=>{
+    try{
+      const [prem,oi,ratio]=await Promise.all([
+        fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${c.symbol}`).then(r=>r.json()),
+        fetch(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${c.symbol}`).then(r=>r.json()),
+        fetch(`https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol=${c.symbol}&period=1d&limit=1`).then(r=>r.json())
+      ]);
+      const fundingPct8h=+prem.lastFundingRate*100,fundingYr=fundingPct8h*3*365;
+      const r=ratio?.[0];
+      insiders[c.name]={funding8h:fundingPct8h,fundingYr,oi:+oi.openInterest,markPrice:+prem.markPrice,
+        longAcc:r?+r.longAccount*100:null,shortAcc:r?+r.shortAccount*100:null,lsRatio:r?+r.longShortRatio:null};
+    }catch(e){insiders[c.name]=null}
+  }));
+  renderInsiders();
+}
+function renderInsiders(){
+  const el=$("insiders");if(!el)return;
+  el.innerHTML=cfg.coins.map(c=>{
+    const i=insiders[c.name];
+    if(!i)return `<div class="ins"><h3>${esc(c.name)}</h3><p class="mute" style="margin:0">Futures-data niet beschikbaar.</p></div>`;
+    const crowded=i.lsRatio!=null&&i.lsRatio>1.5,fundingHot=i.fundingYr>15;
+    let read="Neutraal: geen uitgesproken positionering.";
+    if(crowded&&fundingHot)read="Veel accounts long én longs betalen fors funding — druk kan leiden tot een 'long squeeze' bij een terugval.";
+    else if(i.lsRatio!=null&&i.lsRatio<0.8)read="Meer accounts short dan long — relatief ongebruikelijk, kan wijzen op voorzichtigheid of ruimte voor een short squeeze.";
+    else if(i.fundingYr<-5)read="Negatieve funding: shorts betalen longs — vaak een contrair bullish signaal.";
+    return `<div class="ins"><h3>${esc(c.name)} futures</h3>
+      <div class="meta"><div><span>Long/short (accounts)</span> <b class="num">${i.longAcc!=null?i.longAcc.toFixed(0)+"% / "+i.shortAcc.toFixed(0)+"%":"?"}</b></div>
+      <div><span>Funding (jaarbasis)</span> <b class="num">${i.fundingYr>=0?"+":""}${i.fundingYr.toFixed(1)}%</b></div>
+      <div><span>Open interest</span> <b class="num">${Math.round(i.oi).toLocaleString("nl-NL")} ${esc(c.name)}</b></div></div>
+      <p style="margin:0;font-size:14px">${read}</p></div>`;
+  }).join("");
+}
 function render(){
   $("cards").innerHTML=cfg.coins.map(card).join("");
   const loaded=cfg.coins.filter(c=>data[c.name]);
@@ -253,7 +364,7 @@ function render(){
     [cfg.currency+Number(cfg.total_budget).toLocaleString("nl-NL"),"dip-budget"],[sig?.coins?(Object.values(sig.coins).reduce((a,c)=>a+(c.real?.eur_in||0),0)?"€"+Math.round(Object.values(sig.coins).reduce((a,c)=>a+(c.real?.value_eur||0),0)).toLocaleString("nl-NL"):"–"):"–","jouw crypto nu"]].filter(Boolean)
     .map(s=>`<div class="stat ${s[2]||""}"><b class="num">${s[0]}</b><span>${s[1]}</span></div>`).join("");
   $("posnote").textContent=botState?"Posities komen uit state.json van de GitHub Actions-bot (papieren positie: gekocht op het alert-moment).":"Geen bot-state gevonden: posities zijn berekend alsof je op elke geraakte sport kocht.";
-  drawCharts();renderHelium();renderLog();
+  drawCharts();renderHelium();renderLog();renderActions();renderOrders();renderInsiders();
   if(sig?.updated){const age=(Date.now()-new Date(sig.updated))/60000;const el=$("health");
     el.textContent=age>45?`⚠️ De bot heeft sinds ${new Date(sig.updated).toLocaleString("nl-NL",{weekday:"short",hour:"2-digit",minute:"2-digit"})} niet meer gedraaid`:`✓ Bot actief (laatste check ${Math.round(age)} min geleden)`;
     el.style.color=age>45?"var(--brick)":"var(--buy)"}
@@ -305,7 +416,7 @@ async function refresh(){
   $("status").textContent="Verversen…";
   const [f]=await Promise.all([getFng(),loadCfg()]);fng=f;getHelium().then(renderHelium);
   await Promise.all(cfg.coins.map(async c=>{try{data[c.name]=await analyze(c)}catch(e){if(!data[c.name])data[c.name]=null}}));
-  render();checkAlerts();
+  render();checkAlerts();loadInsiders();
   const ok=cfg.coins.filter(c=>data[c.name]).length;
   $("status").textContent=ok?`Bijgewerkt ${new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})}`:"Koersen ophalen mislukt. Draai je dit als bestand of op GitHub Pages?";
 }
