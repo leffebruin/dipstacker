@@ -8,7 +8,7 @@
       "last_alert": "2026-12-05T12:33:10.673363+00:00",
       "last_crash_alert": "2026-12-05T11:09:53.271338+00:00",
       "next_buy_usd": 33933.123,
-      "price_usd": 48699.42,
+      "price_usd": 48703.49,
       "strong_zone": [
         "onder 200W SMA",
         "MVRV < 1"
@@ -26,7 +26,7 @@
       "last_alert": "2026-12-05T12:33:10.673363+00:00",
       "last_crash_alert": "2026-12-05T14:43:04.896211+00:00",
       "next_buy_usd": 1006.476,
-      "price_usd": 1571.64,
+      "price_usd": 1569.83,
       "strong_zone": [
         "onder 200W SMA",
         "MVRV < 1"
@@ -38,19 +38,19 @@
     },
     "SOL": {
       "avg_usd": 57.566317,
-      "drawdown_pct": -59.4,
+      "drawdown_pct": -59.5,
       "funding_pct_year": 11.0,
       "ladder_active": true,
       "last_alert": "2026-12-05T02:39:08.499056+00:00",
       "last_crash_alert": "2026-12-05T14:43:04.896211+00:00",
       "next_buy_usd": 44.007,
-      "price_usd": 59.58,
+      "price_usd": 59.48,
       "real": {
         "avg_eur": 52.5922,
         "buys": 4,
         "eur_in": 520.0,
-        "pnl_pct": 6.8,
-        "value_eur": 555.33
+        "pnl_pct": 6.6,
+        "value_eur": 554.45
       },
       "strong_zone": [
         "onder 200W SMA"
@@ -62,5 +62,5 @@
     }
   },
   "fear_greed": 10,
-  "updated": "2026-12-30T16:59:13.546010+00:00"
+  "updated": "2026-12-30T17:14:32.255783+00:00"
 }
