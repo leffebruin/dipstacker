@@ -2,13 +2,13 @@
   "coins": {
     "BTC": {
       "avg_usd": 45434.311564,
-      "drawdown_pct": -48.9,
+      "drawdown_pct": -49.2,
       "funding_pct_year": 11.0,
       "ladder_active": true,
       "last_alert": "2026-12-05T12:33:10.673363+00:00",
       "last_crash_alert": "2026-12-05T11:09:53.271338+00:00",
       "next_buy_usd": 33933.123,
-      "price_usd": 49543.89,
+      "price_usd": 49220.29,
       "strong_zone": [
         "onder 200W SMA"
       ],
@@ -19,13 +19,13 @@
     },
     "ETH": {
       "avg_usd": 1400.546819,
-      "drawdown_pct": -52.2,
-      "funding_pct_year": 2.7,
+      "drawdown_pct": -52.7,
+      "funding_pct_year": 0.7,
       "ladder_active": true,
       "last_alert": "2026-12-05T12:33:10.673363+00:00",
       "last_crash_alert": "2026-12-05T14:43:04.896211+00:00",
       "next_buy_usd": 1006.476,
-      "price_usd": 1602.61,
+      "price_usd": 1585.2,
       "strong_zone": [
         "onder 200W SMA",
         "MVRV < 1"
@@ -37,19 +37,19 @@
     },
     "SOL": {
       "avg_usd": 57.566317,
-      "drawdown_pct": -59.3,
-      "funding_pct_year": 11.0,
+      "drawdown_pct": -59.7,
+      "funding_pct_year": 6.7,
       "ladder_active": true,
       "last_alert": "2026-12-05T02:39:08.499056+00:00",
       "last_crash_alert": "2026-12-05T14:43:04.896211+00:00",
       "next_buy_usd": 44.007,
-      "price_usd": 59.69,
+      "price_usd": 59.15,
       "real": {
         "avg_eur": 52.5922,
         "buys": 4,
         "eur_in": 520.0,
-        "pnl_pct": 7.3,
-        "value_eur": 558.09
+        "pnl_pct": 6.4,
+        "value_eur": 553.41
       },
       "strong_zone": [
         "onder 200W SMA"
@@ -61,5 +61,5 @@
     }
   },
   "fear_greed": 19,
-  "updated": "2026-12-31T16:15:22.240940+00:00"
+  "updated": "2026-12-31T16:30:45.784991+00:00"
 }
